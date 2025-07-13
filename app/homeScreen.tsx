@@ -1,0 +1,249 @@
+import {UserProfile} from "@/models/userProfile";
+import {Button, Layout, List, ListItem, Text} from "@ui-kitten/components";
+import {Alert, Image, RefreshControl, ScrollView, StyleSheet, TouchableOpacity} from "react-native"
+import {IMAGE_RADIUS} from "@/app/editProfileScreen";
+import {useRouter} from "expo-router";
+import React, {useEffect, useState} from "react";
+import {interactionService} from "@/services/interactionService";
+import {InteractionModel} from "@/models/interactionModel";
+import {SafeImage} from "@/components/safeImage";
+import {InteractionType} from "@/dto/interactionDto";
+import {Ionicons} from '@expo/vector-icons';
+import RatingModal from "@/app/ratingModal";
+import {messageService} from "@/services/messageService";
+import {MessagesModel} from "@/models/mesaagesModel";
+import {MessageDto} from "@/dto/messageDto";
+import {userProfileService} from "@/services/userProfileService";
+import {useChat} from "@/app/chatScreen";
+
+export type HomeScreenProps = {
+    userProfile: UserProfile;
+    setLoading: Function;
+}
+
+export function HomeScreen(props: HomeScreenProps) {
+    const router = useRouter();
+    const { setChatData } = useChat();
+    const [likes, setLikes] = useState<InteractionModel[]>([]);
+    const [matches, setMatches] = useState<InteractionModel[]>([]);
+    const [latestMessages, setLatestMessages] = useState<MessageDto[] | null>(null);
+    const [modalVisible, setModalVisible] = useState(false);
+    const [selectedLike, setSelectedLike] = useState<InteractionModel | null>(null);
+    const [refreshing, setRefreshing] = useState(false);
+
+
+    const interactAsync = async (interaction: InteractionType) => {
+        setModalVisible(false);
+        if (!selectedLike) return;
+
+        props.setLoading(true);
+        let success = false;
+
+        switch (interaction) {
+            case InteractionType.Match:
+                success = await interactionService.match(selectedLike.interaction.id);
+                break;
+            case InteractionType.Block:
+                success = await interactionService.block(selectedLike.interaction.id);
+                break;
+            default:
+                console.error("No compatible interaction", interaction);
+                success = false;
+        }
+
+        setLikes(await interactionService.getLikes());
+        setSelectedLike(null);
+
+        props.setLoading(false);
+        if (!success) {
+            Alert.alert(
+                "Oops!",
+                "Hmm, chyba v systému. Nevadí, zkus to znovu — příště to bude lepší! 🍀",
+                [{text: "Zavřít"}],
+                {cancelable: true}
+            );
+        }
+    }
+
+
+    const loadData = async () => {
+        try {
+            const [likes, matches] = await Promise.all([
+                interactionService.getLikes(),
+                interactionService.getMatches().then(async (result) => {
+                    if (!result) return result
+                    const latest = await messageService.getLatestMessagesByInteractionIds(result.map(m => m.interaction.id)); // zavolá async funkci
+                    setLatestMessages(latest);
+                    return result; // nutné pro zachování `matches`
+                }),
+            ]);
+            setLikes(likes);
+            setMatches(matches);
+        } catch (e) {
+            console.error("An error occurred while fetching data:", e);
+        }
+    };
+
+    useEffect(() => {
+        loadData().catch(e => console.error("Home screen error loading data", e));
+    }, []);
+
+    const onRefresh = async () => {
+        setRefreshing(true);
+        await loadData();
+        setRefreshing(false);
+    };
+
+    const openInteraction = async (interaction : InteractionModel) => {
+        const myId =  await userProfileService.getUserId();
+        setChatData({
+            myId: myId,
+            toUser: interaction.userProfile,
+            interactionId: interaction.interaction.id
+        });
+
+        router.push('/chatScreen');
+    };
+
+
+    const renderItem = ({ item, index }: { item: InteractionModel; index: number }) => {
+        const latestMessage = latestMessages?.find(
+            (m) =>
+                (m.receiverId === item.interaction.fromUserId && m.senderId === item.interaction.toUserId) ||
+                (m.senderId === item.interaction.fromUserId && m.receiverId === item.interaction.toUserId)
+        );
+
+        const latestMessageText =
+            latestMessage?.text && latestMessage.text.length > 50
+                ? latestMessage.text.slice(0, 47) + '...'
+                : latestMessage?.text;
+
+
+        return (
+            <ListItem
+                onPress={() => openInteraction(item)}
+                title={`${item.userProfile.nick}`}
+                description={latestMessageText ?? ""}
+                accessoryLeft={<SafeImage base64={item.userProfile.photo} size={35}/>}
+                accessoryRight={
+                    <Button
+                        appearance="ghost"
+                        accessoryRight={<Ionicons name="chatbubble-ellipses-outline" size={20}  />}
+                        onPress={() => console.log("Open chat")}
+                    />
+                }
+            />
+        )
+    }
+
+    return (
+        <Layout style={{flex: 1, width: '100%'}}>
+            <ScrollView
+                contentContainerStyle={{flexGrow: 1}}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
+                <Layout style={{marginVertical: 10, display: "flex", alignItems: "center"}}>
+                    <Image
+                        source={{uri: `data:image/jpeg;base64,${props.userProfile.photo}`}}
+                        style={{width: 100, height: 100, borderRadius: IMAGE_RADIUS, marginBottom: 20}}/>
+                    <Text category="h3">{props.userProfile.nick}</Text>
+                    <Text category="label">{props.userProfile.bio}</Text>
+                    <Button
+                        style={styles.searchButton}
+                        accessoryLeft={() => (
+                            <Ionicons name="search" size={20} color="white"/>
+                        )}
+                        onPress={() => router.push('/searchScreen')}>
+                        Hledat spojení
+                    </Button>
+
+                </Layout>
+                <Layout style={{marginVertical: 10, display: "flex"}}>
+                    <Text category="label" appearance="hint">Žádosti</Text>
+                    {likes.length > 0 ? (
+                        <Layout style={{display: "flex", flexDirection: "row", flexWrap: "wrap"}}>
+                            {likes.map((item) => (
+                                <TouchableOpacity key={item.interaction.id} style={{margin: 5}} onPress={() => {
+                                    setSelectedLike(item);
+                                    setModalVisible(true);
+                                }}>
+                                    <Layout style={{alignItems: 'center', width: 60}}>
+                                        <SafeImage base64={item.userProfile.photo} size={40}/>
+                                        <Text category="s2" style={{marginTop: 4, textAlign: 'center', fontSize: 10}}>
+                                            {item.userProfile.nick}
+                                        </Text>
+                                    </Layout>
+                                </TouchableOpacity>
+                            ))}
+                        </Layout>
+                    ) : (
+                        <Text category="s2" style={{margin: 10, fontStyle: "italic", color: "#888"}}>
+                            Žádné žádosti zatím, ale to se brzy změní! ✨
+                        </Text>
+                    )}
+                </Layout>
+                <Layout style={{flex: 1, marginVertical: 10, display: "flex"}}>
+                    <Text category="label" appearance="hint">Spojení</Text>
+                    <List
+                        data={matches}
+                        renderItem={renderItem}
+                    />
+                </Layout>
+            </ScrollView>
+            <RatingModal opened={modalVisible}
+                         userProfile={selectedLike?.userProfile}
+                         invokeClose={() => setModalVisible(false)}
+                         invokeDislikeAsync={() => interactAsync(InteractionType.Block)}
+                         invokeLikeAsync={() => interactAsync(InteractionType.Match)}/>
+        </Layout>
+    )
+}
+
+
+const styles = StyleSheet.create({
+    backdrop: {
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    },
+    modalContainer: {
+        flex: 1,
+        padding: 20,
+        backgroundColor: 'white',
+        borderRadius: 10,
+    },
+    buttonsRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        marginTop: 20,
+    },
+    circleButton: {
+        width: 60,
+        height: 60,
+        borderRadius: 30,
+        justifyContent: 'center',
+        alignItems: 'center',
+        // shadow for iOS
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.3,
+        shadowRadius: 2,
+        // elevation for Android
+        elevation: 4,
+    },
+    likeButton: {
+        backgroundColor: '#e0245e', // pink heart
+    },
+    dislikeButton: {
+        backgroundColor: '#555', // grey cross
+    },
+    searchButton: {
+        marginVertical: 30,
+        borderRadius: 12,
+        backgroundColor: '#e0245e',
+        height: 50,
+        justifyContent: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.3,
+        shadowRadius: 4,
+        elevation: 5,
+    },
+});
