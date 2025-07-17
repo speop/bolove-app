@@ -1,6 +1,7 @@
 import {Gender, LookingForType} from "@/dto/userProfileDto";
 
 export class UserProfile {
+    readonly id: string = '00000000-0000-0000-0000-000000000000';
     nick: string;
     bio: string;
     gender: Gender;
@@ -8,9 +9,9 @@ export class UserProfile {
     lookingFor: LookingForType;
     city?: string;
     instagram?: string;
-    photo: string;
 
     constructor(data: {
+        id?: string;
         nick: string;
         gender: Gender;
         age: number;
@@ -20,11 +21,11 @@ export class UserProfile {
         city?: string;
         instagram?: string;
     }) {
+        this.id = data.id ?? '00000000-0000-0000-0000-000000000000';
         this.nick = data.nick;
         this.gender = data.gender;
         this.age = data.age;
         this.lookingFor = data.lookingFor;
-        this.photo = data.photo;
         this.bio = data.bio ?? (data.gender === Gender.Female
             ? "Ráda poznám nové lidi a příběhy."
             : "Rád poznám nové lidi a příběhy.");

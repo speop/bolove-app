@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { UserProfileDto } from "@/dto/userProfileDto";
 
 interface UserProfileStoreState {
-    profiles: UserProfileDto[];
+    profiles: (UserProfileDto & { photo: string })[];
     setProfiles: (profiles: UserProfileDto[]) => void;
     remove: (profile: UserProfileDto) => void;
     reset: () => void;

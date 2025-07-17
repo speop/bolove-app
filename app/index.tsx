@@ -8,10 +8,12 @@ import {EditProfileScreen} from "@/app/editProfileScreen";
 import {UserProfile} from "@/models/userProfile";
 import {getExpoPushTokenAsync} from "expo-notifications";
 import {HomeScreen} from "@/app/homeScreen";
+import {profilePictureService} from "@/services/profilePictureService";
 
 export default function Index() {
 
     const [user, setUser] = useState<UserProfile | null>(null);
+    const [userProfilePic, setUserProfilePic] = useState<string | undefined>(undefined);
     const [loading, setLoading] = useState(false);
     const [jwtToken, setJwtToken] = useState<string | null>(null);
     const [expoPushToken, setExpoPushToken] = useState<string | undefined>(undefined);
@@ -31,6 +33,11 @@ export default function Index() {
             if(jwt){
                 setJwtToken(jwt)
                 setExpoPushToken(await  userProfileService.getPushTokenAsync())
+                const user = await userProfileService.getUserProfile();
+                const pp =  user?.id ? await profilePictureService.getProfilePictures([user?.id]) : undefined;
+                setUserProfilePic(pp?.at(0)?.base64Data);
+                setUser(user);
+
                 setUser(await userProfileService.getUserProfile())
             }
             setLoading(false);
@@ -68,7 +75,7 @@ export default function Index() {
                     </Layout>
                 )}
                 {user && (
-                    <HomeScreen userProfile={user} setLoading={setLoading} />
+                    <HomeScreen userProfile={user} userProfilePic={userProfilePic} setLoading={setLoading} />
                 )}
                 {loading && (
                     <View style={styles.overlay}>

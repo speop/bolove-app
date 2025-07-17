@@ -15,9 +15,13 @@ import {MessagesModel} from "@/models/mesaagesModel";
 import {MessageDto} from "@/dto/messageDto";
 import {userProfileService} from "@/services/userProfileService";
 import {useChat} from "@/app/chatScreen";
+import {ProfilePictureModel} from "@/models/profilePictureModel";
+import {profilePictureService} from "@/services/profilePictureService";
+import {HeaderBar} from "@/components/headerBars";
 
 export type HomeScreenProps = {
     userProfile: UserProfile;
+    userProfilePic: string | undefined;
     setLoading: Function;
 }
 
@@ -30,6 +34,7 @@ export function HomeScreen(props: HomeScreenProps) {
     const [modalVisible, setModalVisible] = useState(false);
     const [selectedLike, setSelectedLike] = useState<InteractionModel | null>(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [profilePicttures, setProfilePictures] = useState<ProfilePictureModel[]>([]);
 
 
     const interactAsync = async (interaction: InteractionType) => {
@@ -77,6 +82,14 @@ export function HomeScreen(props: HomeScreenProps) {
                     return result; // nutné pro zachování `matches`
                 }),
             ]);
+
+            const allUserIds = [
+                ...likes.map(m => m.userProfile.id),
+                ...matches.map(m => m.userProfile.id),
+            ]
+            const uniqueIds = Array.from(new Set(allUserIds));
+            setProfilePictures(await profilePictureService.getProfilePictures(uniqueIds));
+
             setLikes(likes);
             setMatches(matches);
         } catch (e) {
@@ -124,12 +137,12 @@ export function HomeScreen(props: HomeScreenProps) {
                 onPress={() => openInteraction(item)}
                 title={`${item.userProfile.nick}`}
                 description={latestMessageText ?? ""}
-                accessoryLeft={<SafeImage base64={item.userProfile.photo} size={35}/>}
+                accessoryLeft={<SafeImage base64={profilePicttures.find(f => f.userId === item.userProfile.id)?.base64Data} size={35}/>}
                 accessoryRight={
                     <Button
                         appearance="ghost"
                         accessoryRight={<Ionicons name="chatbubble-ellipses-outline" size={20}  />}
-                        onPress={() => console.log("Open chat")}
+                        onPress={() => openInteraction(item)}
                     />
                 }
             />
@@ -138,12 +151,13 @@ export function HomeScreen(props: HomeScreenProps) {
 
     return (
         <Layout style={{flex: 1, width: '100%'}}>
+            <HeaderBar />
             <ScrollView
                 contentContainerStyle={{flexGrow: 1}}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
                 <Layout style={{marginVertical: 10, display: "flex", alignItems: "center"}}>
                     <Image
-                        source={{uri: `data:image/jpeg;base64,${props.userProfile.photo}`}}
+                        source={{uri: `data:image/jpeg;base64,${props.userProfilePic}`}}
                         style={{width: 100, height: 100, borderRadius: IMAGE_RADIUS, marginBottom: 20}}/>
                     <Text category="h3">{props.userProfile.nick}</Text>
                     <Text category="label">{props.userProfile.bio}</Text>
@@ -167,7 +181,7 @@ export function HomeScreen(props: HomeScreenProps) {
                                     setModalVisible(true);
                                 }}>
                                     <Layout style={{alignItems: 'center', width: 60}}>
-                                        <SafeImage base64={item.userProfile.photo} size={40}/>
+                                        <SafeImage base64={profilePicttures.find(f => f.userId === item.userProfile.id)?.base64Data} size={40}/>
                                         <Text category="s2" style={{marginTop: 4, textAlign: 'center', fontSize: 10}}>
                                             {item.userProfile.nick}
                                         </Text>

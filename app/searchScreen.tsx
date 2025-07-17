@@ -12,12 +12,12 @@ import RatingModal from "@/app/ratingModal";
 import {InteractionType} from "@/dto/interactionDto";
 import {interactionService} from "@/services/interactionService";
 import useProfileStore from "@/store/useProfileStore";
+import {profilePictureService} from "@/services/profilePictureService";
 
 type Point = { x: number; y: number };
 
 const AVATAR_SIZE = 60;
 const AVATAR_SPACING = 5;
-//const AVATAR_CENTER_CLEARANCE = 15;
 
 const MAX_IMAGES = 5;
 const MAX_ATTEMPTS = 1000;
@@ -124,7 +124,6 @@ export default function SearchScreen() {
                 if(checkIfValidLocation(point, positions)) break;
                 attempts++;
             }while (attempts < MAX_ATTEMPTS);
-            console.log("attempts:", attempts);
 
             positions.push(point);
         }
@@ -135,8 +134,18 @@ export default function SearchScreen() {
         setLoading(true);
         resetDiscoveredProfilesSet();
         setSearchNextButtonVisible(false);
-        console.log("discovering users");
-        setDiscoveredProfiles(await userProfileService.discoverUserAsync());
+        const users = await userProfileService.discoverUserAsync();
+        const ids = users.map((u) => u.id);
+        const pictures = await profilePictureService.getProfilePictures(ids);
+
+        const profiles = users.map(user => {
+            const match = pictures.find(pic => pic.userId === user.id);
+            return {
+                ...user,
+                photo: match?.base64Data ?? '',
+            };
+        });
+        setDiscoveredProfiles(profiles);
         setSearchNextButtonVisible(true);
         setLoading(false);
     }
@@ -153,15 +162,15 @@ export default function SearchScreen() {
 
 
     useEffect(() => {
-        const newPositions = generateAvatarPositions(discoveredProfiles.slice(0, MAX_IMAGES).length);
+        const newPositions = generateAvatarPositions(discoveredProfiles?.slice(0, MAX_IMAGES).length);
         setPositions(newPositions);
     },
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [discoveredProfiles]);
 
     useEffect(() => {
-        if(discoveredProfiles.length < 1) discoverUserAsync().catch(console.error);
-        else  setSearchNextButtonVisible(true);
+        if(discoveredProfiles?.length < 1) discoverUserAsync().catch(console.error);
+        else setSearchNextButtonVisible(true);
     }, []);
 
     useEffect(() => {
@@ -179,17 +188,17 @@ export default function SearchScreen() {
                         <HeartLoader play={loading} />
                     </View>
                     {/* Show this message if discoveredProfiles is empty */}
-                    {discoveredProfiles.length === 0 && !loading? (
+                    {discoveredProfiles?.length === 0 && !loading? (
                         <Layout style={styles.noProfilesContainer}>
                             <Text style={styles.noProfilesText}>Nikoho jsme nenalezli, zkus to později! 😕</Text>
                         </Layout>
                     ) : (
-                        discoveredProfiles.slice(0, 5).map((profile, index) => {
+                        discoveredProfiles?.slice(0, 5).map((profile, index) => {
                             const pos = positions[index] ?? { x: 0, y: 0 };
                             return (
                                 <View
                                     key={profile.id}
-                                    style={[styles.imageWrapper, { left: pos.x, top: pos.y }]}>
+                                    style={[styles.imageWrapper, { left: pos.x, top: pos.y, zIndex: 100 }]}>
                                     <TouchableOpacity onPress={() => {
                                             setSelectedDiscover(profile);
                                             setModalVisible(true);}}>

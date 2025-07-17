@@ -17,7 +17,6 @@ export type UserProfileDto = {
     lookingFor: LookingForType;
     city?: string;
     instagram?: string;
-    photo: string;
 
     // optional, ignored when sending to API
     hardwareId?: string;
