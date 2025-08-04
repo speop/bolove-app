@@ -2,8 +2,8 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { AppState } from 'react-native';
 import { userProfileService } from "@/services/userProfileService";
 import { deviceService } from "@/services/deviceService";
-import {API_BASE_URL, USE_SSL} from "@/services/apiService";
-import {WsNotificationPayload} from "@/dto/socketDto";
+import { API_BASE_URL, USE_SSL } from "@/services/apiService";
+import { WsNotificationPayload } from "@/dto/socketDto";
 
 type SocketContextType = {
     socket: WebSocket | null;
@@ -21,6 +21,7 @@ export const useSocket = () => useContext(SocketContext);
 
 export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const socketRef = useRef<WebSocket | null>(null);
+    const reconnectIntervalRef = useRef<number | null>(null);
     const [isReady, setIsReady] = useState(false);
     const listenersRef = useRef<Array<(data: WsNotificationPayload) => void>>([]);
 
@@ -32,72 +33,95 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         listenersRef.current = listenersRef.current.filter(listener => listener !== fn);
     };
 
-    useEffect(() => {
-        const setupSocket = async () => {
-            const token = await userProfileService.getTokenAsync();
-            const hardwareId = await deviceService.getUniqueId();
+    const clearSocket = () => {
+        if (socketRef.current) {
+            socketRef.current.onopen = null;
+            socketRef.current.onmessage = null;
+            socketRef.current.onerror = null;
+            socketRef.current.onclose = null;
+            socketRef.current.close();
+            socketRef.current = null;
+        }
+        setIsReady(false);
+    };
 
-            if (!token || !hardwareId) return;
+    const setupSocket = async () => {
+        // Pokud už máme socket aktivní nebo se připojujeme, nic nedělej
+        if (socketRef.current && (socketRef.current.readyState === WebSocket.OPEN || socketRef.current.readyState === WebSocket.CONNECTING)) {
+            return;
+        }
 
-            const wsUrl = `ws${USE_SSL ? "s" : ""}:${API_BASE_URL}/ws`;
-            console.log(`${wsUrl}`);
+        // Získat token a hardwareId
+        const token = await userProfileService.getTokenAsync();
+        const hardwareId = await deviceService.getUniqueId();
 
-            const socket = new (WebSocket as any)(
-                wsUrl,
-                null,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        "x-hardware-id": hardwareId
-                    }
+        if (!token || !hardwareId) {
+            // Pokud nemáme token nebo hardwareId, nebudeme se připojovat, ale necháme pokus běžet dál (retry)
+            return;
+        }
+
+        const wsUrl = `ws${USE_SSL ? "s" : ""}:${API_BASE_URL}/ws`;
+        console.log(`Connecting to websocket at: ${wsUrl}`);
+
+        const socket = new (WebSocket as any)(
+            wsUrl,
+            null,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    "x-hardware-id": hardwareId
                 }
-            );
+            }
+        );
 
-
-
-            socket.onopen = () => {
-                console.log("🟢 WebSocket connected");
-                setIsReady(true);
-            };
-
-            socket.onmessage = (event: any) => {
-                try {
-                    const data: WsNotificationPayload = JSON.parse(event.data);
-                    console.log("📩 Message received:", data);
-
-                    listenersRef.current.forEach(listener => listener(data));
-                } catch (err) {
-                    console.error("❌ Invalid WebSocket payload", err);
-                }
-            };
-
-            socket.onerror = (error: any) => {
-                console.error("❌ WebSocket error", error);
-            };
-
-            socket.onclose = () => {
-                console.log("🔌 WebSocket closed");
-            };
-
-            socketRef.current = socket;
+        socket.onopen = () => {
+            console.log("🟢 WebSocket connected");
+            setIsReady(true);
+            // Žádný heartbeat ping neposíláme
         };
 
-        setupSocket();
+        socket.onmessage = (event: any) => {
+            try {
+                const data: WsNotificationPayload = JSON.parse(event.data);
+                listenersRef.current.forEach(listener => listener(data));
+            } catch (err) {
+                console.error("❌ Invalid WebSocket payload", err);
+            }
+        };
+
+        socket.onerror = (error: any) => {
+            console.error("❌ WebSocket error", error);
+        };
+
+        socket.onclose = (event: CloseEvent) => {
+            console.log(`🔌 WebSocket closed with code ${event.code}, reason: ${event.reason}`);
+            setIsReady(false);
+            socketRef.current = null;
+        };
+
+        socketRef.current = socket;
+    };
+
+    useEffect(() => {
+        reconnectIntervalRef.current = setInterval(() => {
+            setupSocket();
+        }, 3000);
 
         return () => {
-            socketRef.current?.close();
+            if (reconnectIntervalRef.current) {
+                clearInterval(reconnectIntervalRef.current);
+                reconnectIntervalRef.current = null;
+            }
+            clearSocket();
         };
     }, []);
 
     useEffect(() => {
         const handleAppStateChange = (nextState: string) => {
-            const socket = socketRef.current;
-            if (!socket) return;
-
-            if (nextState === 'active' && socket.readyState !== WebSocket.OPEN) {
-                // no reconnect method in pure WebSocket, needs re-initialization
+            if (nextState === 'active') {
+                setupSocket();
             } else if (nextState.match(/inactive|background/)) {
-                socket.close();
+                clearSocket();
             }
         };
 
@@ -111,7 +135,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             addMessageListener,
             removeMessageListener
         }}>
-            {isReady ? children : null}
+            {children}
         </SocketContext.Provider>
     );
 };

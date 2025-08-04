@@ -94,9 +94,9 @@ export default function SearchScreen() {
         return true;
     }
     const generateExponentialRandom = (minValue: number, maxValue: number): number => {
-        const lambda = 1; // Míra rozdělení - čím větší, tím více "shlukované" hodnoty
-        const random = -Math.log(Math.random()) / lambda; // Exponenciální rozdělení
-        return Math.min(minValue + random * (maxValue - minValue), maxValue); // Omezíme na maxValue
+        const lambda = 1;
+        const random = -Math.log(Math.random()) / lambda;
+        return Math.min(minValue + random * (maxValue - minValue), maxValue);
     }
 
     const generateAvatarPositions = (count: number) => {
@@ -180,7 +180,7 @@ export default function SearchScreen() {
 
     return (
         <Layout style={styles.container}>
-            <BackButton onPress={() => router.back()} />
+            <BackButton onPress={() => router.replace("/")} />
             <Layout style={styles.container}>
                 <View style={styles.loaderContainer}>
 
@@ -228,6 +228,7 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
     container: {
+        backgroundColor: "transparent",
         flex: 1,
         padding: 20,
     },
@@ -246,6 +247,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
     },
     footer: {
+        backgroundColor: "transparent",
         padding: 20,
         justifyContent: 'center',
         alignItems: 'center',

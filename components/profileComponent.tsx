@@ -1,36 +1,35 @@
 import React, {useEffect, useState} from 'react';
-import {StyleSheet, Image, Alert, Dimensions, TouchableOpacity} from 'react-native';
-import {Button, Card, Input, Layout, Radio, Text, Toggle, Modal, Icon, IconElement, IconProps} from '@ui-kitten/components';
+import {StyleSheet, Image, Alert, Dimensions, TouchableOpacity, KeyboardAvoidingView, Platform} from 'react-native';
+import {Button, Card, Input, Layout, Radio, Text, Toggle, Modal,useTheme,  Icon, IconElement, IconProps} from '@ui-kitten/components';
 import {Gender, LookingForType} from "@/dto/userProfileDto";
-import {UserProfile} from "@/models/userProfile";
+import {UserProfile, UserProfileRegistrationRequest} from "@/models/userProfile";
 import * as ImagePicker from 'expo-image-picker';
-import Eula from "@/app/eula";
+import Eula from "@/app/background/eula";
 import Markdown from "react-native-markdown-display";
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {components} from "@eva-design/eva/mapping";
-import width = components.Avatar.meta.parameters.width;
 
 const MAX_PHOTO_SIZE_MB = 10;
 export const IMAGE_RADIUS = 20;
 
 export type ProfileScreenProps = {
     userProfile?: UserProfile;
-    onAction: (userProfile: UserProfile) => Promise<void>;
+    profilePicture?: string;
+    onAction: (userProfile: UserProfileRegistrationRequest) => Promise<void>;
     action: string;
 };
 const {height: windowHeight, width: windowWidth} = Dimensions.get('window');
 
 const eulaShort = `
-### Souhlas s podmínkami použití
-
 1. **Použití aplikace**: Aplikace je určena pro seznamování a párování od 21.8.2025 do 24.8.2025.
 2. **Zákaz zasílání citlivých a nevhodných dat**: Zakazuje se zasílání citlivých údajů (např. rodná čísla, čísla kreditních karet). Porušení je na odpovědnosti uživatele.
 3. **Smazání dat**: Všechna data budou smazána k 31.8.2025.
 4. **Věk**: Pouze pro osoby starší 18 let.
 `
 
-export const EditProfileScreen = (props: ProfileScreenProps) =>
+export const ProfileComponent = (props: ProfileScreenProps) =>
 {
+    const theme = useTheme();
+
     const [nick, setNick] = useState(props.userProfile?.nick ??'');
     const [age, setAge] = useState( props.userProfile?.age ?? 18);
     const [ageError, setAgeError] = useState<string | null>(null); // Error message for age
@@ -39,7 +38,7 @@ export const EditProfileScreen = (props: ProfileScreenProps) =>
     const [location, setLocation] = useState<string | undefined>(props.userProfile?.city);
     const [instagramHandle, setInstagramHandle] = useState<string | undefined>(props.userProfile?.instagram);
     const [bio, setBio] = useState<string | undefined>(props.userProfile?.bio ?? "Pojďme na kafe a uvidíme, co bude! ☕️❤️");
-    const [photo, setPhoto] = useState<string | undefined>(props.userProfile?.photo);
+    const [photo, setPhoto] = useState<string | undefined>(props.profilePicture);
     const [eulaAccepted, setEulaAccepted] = useState(false);
     const [modalVisible, setModalVisible] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -96,7 +95,7 @@ export const EditProfileScreen = (props: ProfileScreenProps) =>
 
     const actionButtonPress = async () => {
         setLoading(true);
-        const userProfile = new UserProfile({
+        const userProfile = new UserProfileRegistrationRequest({
             photo: photo!,
             city: location,
             bio: bio,
@@ -133,8 +132,27 @@ export const EditProfileScreen = (props: ProfileScreenProps) =>
 
     }, [nick, currentPage, ageError, gender, photo, eulaAccepted, loading]);
 
+    useEffect(() => {
+        if (!props.userProfile) return;
+
+        setNick(props.userProfile.nick ?? '');
+        setAge(props.userProfile.age ?? 18);
+        setGender(props.userProfile.gender);
+        setLookingFor(props.userProfile.lookingFor ?? LookingForType.Love);
+        setLocation(props.userProfile.city);
+        setInstagramHandle(props.userProfile.instagram);
+        setBio(props.userProfile.bio ?? "Pojďme na kafe a uvidíme, co bude! ☕️❤️");
+    }, [props.userProfile]);
+
+    useEffect(() => {
+        setPhoto(props.profilePicture);
+    }, [props.profilePicture]);
+
     return (
-        <Layout style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+        <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+            style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: "transparent" }}>
             {currentPage === 0 && (
                 <Input
                     label="Jméno"
@@ -159,19 +177,19 @@ export const EditProfileScreen = (props: ProfileScreenProps) =>
                 />
             )}
             {currentPage === 2 && (
-                <Layout style={styles.container} level='1'>
+                <Layout style={{...styles.container, justifyContent: "flex-start", backgroundColor: "transparent"}} level='1'>
                     <Text category="label" appearance="hint" style={{width: "100%", marginVertical: 5}}>Jsem </Text>
-                    <Radio checked={gender === Gender.Male} onChange={() => setGender(Gender.Male)}>
+                    <Radio checked={gender === Gender.Male} onChange={() => setGender(Gender.Male)} style={{alignSelf: "flex-start", marginBottom: 20 }}>
                         Muž
                     </Radio>
-                    <Radio checked={gender === Gender.Female} onChange={() => setGender(Gender.Female)}>
+                    <Radio checked={gender === Gender.Female} onChange={() => setGender(Gender.Female)} style={{alignSelf: "flex-start", marginBottom: 20 }}>
                         Žena
                     </Radio>
                     <Text category="label" appearance="hint" style={{width: "100%", marginVertical: 5}}>a hledám </Text>
-                    <Radio checked={lookingFor === LookingForType.Love} onChange={() => setLookingFor(LookingForType.Love)}>
+                    <Radio checked={lookingFor === LookingForType.Love} onChange={() => setLookingFor(LookingForType.Love)} style={{alignSelf: "flex-start", marginBottom: 20 }}>
                         Lásku
                     </Radio>
-                    <Radio checked={lookingFor === LookingForType.Friendship} onChange={() => setLookingFor(LookingForType.Friendship)}>
+                    <Radio checked={lookingFor === LookingForType.Friendship} onChange={() => setLookingFor(LookingForType.Friendship)} style={{alignSelf: "flex-start", marginBottom: 20 }}>
                         Přátelství
                     </Radio>
                 </Layout>
@@ -199,10 +217,11 @@ export const EditProfileScreen = (props: ProfileScreenProps) =>
                 <Input
                     label="Něco o mně:"
                     value={bio}
-                    caption="nepovinné"
+                    caption={`nepovinné ${bio?.length ?? 0}/200`}
                     multiline={true}
-                    onChangeText={setBio}
+                    onChangeText={(text) => setBio(text.slice(0, 200))}
                     style={{ marginVertical: 10, width: '100%' }}
+                    textStyle={{minHeight: 75}}
                 />
             )}
             {currentPage === 5 && (
@@ -229,7 +248,13 @@ export const EditProfileScreen = (props: ProfileScreenProps) =>
                                 appearance='outline'
                                 style={{width: "auto", marginVertical: 10, alignSelf: 'center'}}
                                 onPress={() => {setPhoto(undefined)}}
-                                accessoryLeft={<Ionicons name="trash-bin" size={16} />}
+                                accessoryLeft={(props) => (
+                                    <Ionicons
+                                        name="trash-bin"
+                                        size={16}
+                                        color={(props?.style as any)?.color ?? '#fff'}
+                                    />
+                                )}
                             />
                         </>
                     ) : (
@@ -239,14 +264,27 @@ export const EditProfileScreen = (props: ProfileScreenProps) =>
                     )}
 
                     </Card>
-                    <Button status="basic" onPress={pickImage}>Vybrat fotku</Button>
+                    <Button status="basic" onPress={pickImage} style={{ marginBottom: 20, alignSelf: "flex-start" }}
+                            accessoryLeft={(props) => (
+                                <Ionicons name={!photo ? "add-circle-outline" : "refresh-outline"}
+                                          size={16}
+                                          color="#555"/>
+                            )}>
+                        {photo ? "Změnit fotku" : "Vybrat fotku"}
+                    </Button>
                 </Layout>
             )}
             {currentPage === 6 && (
                 <Layout style={styles.container}>
                     <Text category="label" appearance="hint" style={{width: "100%", marginVertical: 5}}>Závěrem od tebe budeme potřebovat</Text>
+                    <Text category="h5">Souhlas s podmínkami použití:</Text>
                     <Card style={styles.card}>
-                        <Markdown>{eulaShort}</Markdown>
+                        <Markdown style={{
+                            body: { color: theme['text-basic-color'] },
+                            heading1: { color: theme['text-basic-color'] },
+                            heading2: { color: theme['text-basic-color'] },
+                            // další elementy můžeš přidat podle potřeby
+                        }}>{eulaShort}</Markdown>
 
                         <Button appearance='ghost' onPress={() => setModalVisible(true)}>
                             Přečíst celou EULA
@@ -266,10 +304,11 @@ export const EditProfileScreen = (props: ProfileScreenProps) =>
                 backdropStyle={styles.backdrop}
                 onBackdropPress={() => setModalVisible(false)}>
                 <Layout style={styles.modalContainer}>
-                    <Eula navigation={{ goBack: () => setModalVisible(false) }} />
+                    <Eula embedded={true}/>
+                    <Button onPress={() => setModalVisible(false)}>Zavřít</Button>
                 </Layout>
             </Modal>
-            <Layout style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
+            <Layout style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', backgroundColor: "transparent"}}>
                 {currentPage > 0 && (
                     <Button appearance="outline" onPress={() => setCurrentPage(curr => curr - 1)} style={{ width: '45%' }}>
                         Zpět
@@ -287,12 +326,15 @@ export const EditProfileScreen = (props: ProfileScreenProps) =>
                     </Button>
                 )}
             </Layout>
-        </Layout>
+        </KeyboardAvoidingView>
     );
 };
 
+
+
 const styles = StyleSheet.create({
     container: {
+        backgroundColor: "transparent",
         flexDirection: 'row',
         flexWrap: 'wrap',
         justifyContent: 'center',
@@ -317,8 +359,8 @@ const styles = StyleSheet.create({
     },
     modalContainer: {
         flex: 1,
+        zIndex: 2000,
         padding: 20,
-        backgroundColor: 'white',
         borderRadius: 10,
     },
 });

@@ -1,20 +1,40 @@
 import React from 'react';
-import { Stack } from 'expo-router';
+import { Slot } from 'expo-router';
 import { ApplicationProvider, Layout } from '@ui-kitten/components';
 import * as eva from '@eva-design/eva';
-import {ChatProvider} from "@/app/chatScreen";
-import {SocketProvider} from "@/services/socketService";
+import { ChatProvider } from '@/app/chatScreen';
+import { SocketProvider } from '@/services/socketService';
+import { ImageBackground, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function RootLayout() {
-  return (
-      <ApplicationProvider {...eva} theme={eva.light}>
-          <SocketProvider>
-              <ChatProvider>
-                <Layout style={{ flex: 1 }}>
-                  <Stack />
-                </Layout>
-              </ChatProvider>
-          </SocketProvider>
-      </ApplicationProvider>
-  );
+    const insets = useSafeAreaInsets();
+
+    return (
+        <ApplicationProvider {...eva} theme={eva.dark}>
+            <SocketProvider>
+                <ChatProvider>
+                    <ImageBackground
+                        source={require('@/assets/images/pozadi.png')}
+                        style={[styles.background, { paddingTop: insets.top }]}
+                        resizeMode="cover"
+                    >
+                        <Layout style={styles.container}>
+                            <Slot />
+                        </Layout>
+                    </ImageBackground>
+                </ChatProvider>
+            </SocketProvider>
+        </ApplicationProvider>
+    );
 }
+
+const styles = StyleSheet.create({
+    background: {
+        flex: 1,
+    },
+    container: {
+        flex: 1,
+        backgroundColor: 'transparent',
+    },
+});

@@ -1,6 +1,6 @@
 import React, {createContext, ReactNode, useContext, useEffect, useRef, useState,} from 'react';
 import {Dimensions, FlatList, KeyboardAvoidingView, Platform, StyleSheet, TouchableOpacity, View,} from 'react-native';
-import {Button, Input, Layout, Modal, Text} from '@ui-kitten/components';
+import {Button, Input, Layout, Modal, Text, useTheme} from '@ui-kitten/components';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {useRouter} from 'expo-router';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -9,11 +9,14 @@ import {SafeImage} from '@/components/safeImage';
 import {UserProfile} from '@/models/userProfile';
 import {useSocket} from "@/services/socketService";
 import {NotificationType, WsNotificationPayload} from "@/dto/socketDto";
-import {userProfileService} from "@/services/userProfileService";
 import {messageService} from "@/services/messageService";
 import {MessageDto} from "@/dto/messageDto";
 import uuid from "react-native-uuid";
-import UserProfileComponent from "@/components/userProfileComponent"; // Adjust the path to your model
+import UserProfileComponent from "@/components/userProfileComponent";
+import {profilePictureService} from "@/services/profilePictureService";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import {interactionService} from "@/services/interactionService";
+import {userProfileService} from "@/services/userProfileService"; // Adjust the path to your model
 
 // ----------------------------
 // 🧠 Chat Context Definitions
@@ -37,6 +40,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         interactionId: null,
         toUser: null,
     });
+
 
     // Updates chat data (called before navigation)
     const updateChatData = (data: ChatData) => {
@@ -64,6 +68,7 @@ export const useChat = () => {
 const ChatScreen = () => {
     const { myId, toUser, interactionId } = useChat();
     const { addMessageListener, removeMessageListener } = useSocket();
+    const [toUserProfilePicture, setToUserProfilePicture] = useState<string>('');
     const [messageText, setMessageText] = useState('');
     const [messages, setMessages] = useState<MessageDto[]>([]);
     const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false);
@@ -75,6 +80,8 @@ const ChatScreen = () => {
     const window = Dimensions.get('window');
     const safeHeight = window.height - insets.top - insets.bottom;
     const safeWidth = window.width - insets.left - insets.right;
+
+    const theme = useTheme();
 
     // Sends a message and appends it to the chat
     const handleSend = async () => {
@@ -107,7 +114,7 @@ const ChatScreen = () => {
             if(data.type !== NotificationType.Message || data.notificationKey !== interactionId) return;
             await loadMessages();
         };
-        loadMessages();
+        loadMessages().catch(console.error);
         addMessageListener(handleMessage);
 
         return () => {
@@ -115,9 +122,24 @@ const ChatScreen = () => {
         };
     }, []);
 
+    useEffect(() => {
+        const getToUserProfilePicture = async () =>{
+            if(!toUser?.id){
+                setToUserProfilePicture('');
+                return;
+            }
+            const pp = await profilePictureService.getProfilePictures([toUser.id]);
+            setToUserProfilePicture(pp.at(0)?.base64Data ?? '');
+
+        }
+
+        getToUserProfilePicture().catch(console.error);
+
+    }, [toUser]);
+
     return (
         <KeyboardAvoidingView
-            style={styles.screen}
+            style={{...styles.screen, backgroundColor: theme['background-basic-color-1']}}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={80}
         >
@@ -130,7 +152,7 @@ const ChatScreen = () => {
                         <Ionicons name="ban-outline" size={24} color="red" style={{ marginRight: 16 }} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => setIsPartnerModalOpen(true)}>
-                        <SafeImage base64={toUser?.photo ?? ''} size={30} />
+                            <SafeImage base64={toUserProfilePicture} size={30} />
                     </TouchableOpacity>
                 </View>
             </View>
@@ -212,11 +234,25 @@ const ChatScreen = () => {
                     <Button
                         style={[styles.fullWidthButton, { marginBottom: 10 }]}
                         accessoryLeft={() => <Ionicons name="hand-left-outline" size={20} color="#fff" />}
-                        onPress={() => {
-                            console.log("Zablokován");
+                        onPress={async() => {
+                            if (interactionId) await interactionService.block(interactionId);
                             setIsBlockModalOpen(false);
+                            router.back();
                         }}>
                         Ano, zablokovat
+                    </Button>
+                    <Button
+                        style={[styles.fullWidthButton, { marginBottom: 10 }]}
+                        status="danger"
+                        appearance="ghost"
+                        accessoryLeft={() => <MaterialIcons name="report" size={24} color="#FF3D71" />}
+                        onPress={async () => {
+                            if (interactionId) await interactionService.block(interactionId);
+                            if (toUser) await userProfileService.reportUserAsync(toUser.id);
+                            setIsBlockModalOpen(false);
+                            router.back()
+                        }}>
+                        Zablokovat a nahlásit
                     </Button>
 
                     <Button
@@ -241,7 +277,6 @@ export default ChatScreen;
 const styles = StyleSheet.create({
     screen: {
         flex: 1,
-        backgroundColor: '#fff',
     },
     header: {
         height: 60,
@@ -274,15 +309,14 @@ const styles = StyleSheet.create({
         maxWidth: '80%',
     },
     myMessage: {
-        backgroundColor: '#DCF8C6',
+        backgroundColor: '#4CAF50',
         alignSelf: 'flex-end',
     },
     otherMessage: {
-        backgroundColor: '#EEE',
+        backgroundColor: '#555555',
         alignSelf: 'flex-start',
     },
     inputWrapper: {
-        backgroundColor: '#fff',
         borderTopWidth: 1,
         borderColor: '#eee',
     },
@@ -320,7 +354,6 @@ const styles = StyleSheet.create({
     modalContainer: {
         flex: 1,
         padding: 20,
-        backgroundColor: 'white',
         borderRadius: 10,
     },
     blockModalWrapper: {
@@ -332,7 +365,6 @@ const styles = StyleSheet.create({
 
     blockModal: {
         padding: 20,
-        backgroundColor: 'white',
         borderTopLeftRadius: 12,
         borderTopRightRadius: 12,
         width: '100%',

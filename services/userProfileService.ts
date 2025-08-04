@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import {UserProfile} from "@/models/userProfile";
+import {UserProfile, UserProfileRegistrationRequest} from "@/models/userProfile";
 import {UserProfileDto} from "@/dto/userProfileDto";
 import uuid from 'react-native-uuid';
 import {apiService} from "@/services/apiService";
@@ -22,7 +22,7 @@ export const userProfileService = {
         }
     },
 
-    registerUserAsync: async (userProfile: UserProfile): Promise<string | null> => {
+    registerUserAsync: async (userProfile: UserProfileRegistrationRequest): Promise<string | null> => {
         const user: UserProfileDto =  {
             ...userProfile,
             id: uuid.v4(),
@@ -43,6 +43,18 @@ export const userProfileService = {
         }
         return token;
 
+    },
+
+    updateUserAsync: async (userProfile: UserProfileRegistrationRequest): Promise<void> => {
+        const token = await userProfileService.getTokenAsync()
+        if (!token) return;
+
+
+        try {
+            await apiService.post("/users/update", userProfile, {token: token});
+        } catch (e) {
+            console.error('Error occurred during token decode:', e);
+        }
     },
 
     getPushTokenAsync : async (forceRefresh: boolean = false): Promise<string | undefined> => {
@@ -113,5 +125,32 @@ export const userProfileService = {
 
         return [];
 
+    },
+
+    reportUserAsync: async (id: string): Promise<void> => {
+        const token = await userProfileService.getTokenAsync()
+        if (!token) return;
+
+        try {
+            return await apiService.post(`/users/${id}/report`, undefined, {token: token});
+        } catch (e) {
+            // @ts-ignore
+            if (e?.response?.status !== 404) console.error('Report user error:', e);
+        }
+    },
+
+    deleteMyProfileAsync: async (): Promise<void> => {
+        const token = await userProfileService.getTokenAsync()
+        if (!token) return;
+
+        try {
+            await apiService.post(`/users/delete-me`, undefined, {token: token});
+            await AsyncStorage.removeItem('expoPushToken');
+            await AsyncStorage.removeItem('jwtToken');
+
+        } catch (e) {
+            // @ts-ignore
+            if (e?.response?.status !== 404) console.error('Delete user error:', e);
+        }
     }
 }

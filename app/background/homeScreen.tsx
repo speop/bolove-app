@@ -1,7 +1,6 @@
 import {UserProfile} from "@/models/userProfile";
-import {Button, Layout, List, ListItem, Text} from "@ui-kitten/components";
-import {Alert, Image, RefreshControl, ScrollView, StyleSheet, TouchableOpacity} from "react-native"
-import {IMAGE_RADIUS} from "@/app/editProfileScreen";
+import {Button, Layout, ListItem, Text} from "@ui-kitten/components";
+import {Alert, FlatList, RefreshControl, ScrollView, StyleSheet, TouchableOpacity} from "react-native"
 import {useRouter} from "expo-router";
 import React, {useEffect, useState} from "react";
 import {interactionService} from "@/services/interactionService";
@@ -11,30 +10,32 @@ import {InteractionType} from "@/dto/interactionDto";
 import {Ionicons} from '@expo/vector-icons';
 import RatingModal from "@/app/ratingModal";
 import {messageService} from "@/services/messageService";
-import {MessagesModel} from "@/models/mesaagesModel";
 import {MessageDto} from "@/dto/messageDto";
 import {userProfileService} from "@/services/userProfileService";
 import {useChat} from "@/app/chatScreen";
 import {ProfilePictureModel} from "@/models/profilePictureModel";
 import {profilePictureService} from "@/services/profilePictureService";
 import {HeaderBar} from "@/components/headerBars";
+import {NotificationType, WsNotificationPayload} from "@/dto/socketDto";
+import {useSocket} from "@/services/socketService";
 
 export type HomeScreenProps = {
     userProfile: UserProfile;
-    userProfilePic: string | undefined;
     setLoading: Function;
 }
 
 export function HomeScreen(props: HomeScreenProps) {
     const router = useRouter();
     const { setChatData } = useChat();
+    const { addMessageListener, removeMessageListener } = useSocket();
     const [likes, setLikes] = useState<InteractionModel[]>([]);
     const [matches, setMatches] = useState<InteractionModel[]>([]);
     const [latestMessages, setLatestMessages] = useState<MessageDto[] | null>(null);
     const [modalVisible, setModalVisible] = useState(false);
     const [selectedLike, setSelectedLike] = useState<InteractionModel | null>(null);
     const [refreshing, setRefreshing] = useState(false);
-    const [profilePicttures, setProfilePictures] = useState<ProfilePictureModel[]>([]);
+    const [profilePicture, setProfilePicture] = useState<string | undefined>(undefined);
+    const [profilePictureModels, setProfilePictures] = useState<ProfilePictureModel[]>([]);
 
 
     const interactAsync = async (interaction: InteractionType) => {
@@ -42,7 +43,7 @@ export function HomeScreen(props: HomeScreenProps) {
         if (!selectedLike) return;
 
         props.setLoading(true);
-        let success = false;
+        let success: boolean;
 
         switch (interaction) {
             case InteractionType.Match:
@@ -79,8 +80,12 @@ export function HomeScreen(props: HomeScreenProps) {
                     if (!result) return result
                     const latest = await messageService.getLatestMessagesByInteractionIds(result.map(m => m.interaction.id)); // zavolá async funkci
                     setLatestMessages(latest);
-                    return result; // nutné pro zachování `matches`
+                    return result;
                 }),
+                profilePictureService.getProfilePictures([props?.userProfile.id]).then(res => {
+                    if (!res || res.length === 0) return;
+                    setProfilePicture(res[0].base64Data)
+                })
             ]);
 
             const allUserIds = [
@@ -96,11 +101,6 @@ export function HomeScreen(props: HomeScreenProps) {
             console.error("An error occurred while fetching data:", e);
         }
     };
-
-    useEffect(() => {
-        loadData().catch(e => console.error("Home screen error loading data", e));
-    }, []);
-
     const onRefresh = async () => {
         setRefreshing(true);
         await loadData();
@@ -119,7 +119,7 @@ export function HomeScreen(props: HomeScreenProps) {
     };
 
 
-    const renderItem = ({ item, index }: { item: InteractionModel; index: number }) => {
+    const renderItem = ({ item}: { item: InteractionModel; index: number }) => {
         const latestMessage = latestMessages?.find(
             (m) =>
                 (m.receiverId === item.interaction.fromUserId && m.senderId === item.interaction.toUserId) ||
@@ -135,9 +135,10 @@ export function HomeScreen(props: HomeScreenProps) {
         return (
             <ListItem
                 onPress={() => openInteraction(item)}
+                style={{backgroundColor: 'transparent'}}
                 title={`${item.userProfile.nick}`}
                 description={latestMessageText ?? ""}
-                accessoryLeft={<SafeImage base64={profilePicttures.find(f => f.userId === item.userProfile.id)?.base64Data} size={35}/>}
+                accessoryLeft={<SafeImage base64={profilePictureModels.find(f => f.userId === item.userProfile.id)?.base64Data} size={35}/>}
                 accessoryRight={
                     <Button
                         appearance="ghost"
@@ -149,39 +150,57 @@ export function HomeScreen(props: HomeScreenProps) {
         )
     }
 
+    useEffect(() => {
+        loadData().catch(e => console.error("Home screen error loading data", e));
+    }, [props.userProfile]);
+
+    useEffect(() => {
+        const handleNotification = async (data: WsNotificationPayload) => {
+            if(data.type === NotificationType.Message) return;
+            await loadData();
+        };
+        addMessageListener(handleNotification);
+
+        return () => {
+            removeMessageListener(handleNotification);
+        };
+    }, []);
+
+
     return (
-        <Layout style={{flex: 1, width: '100%'}}>
+        <Layout style={{flex: 1, width: '100%', backgroundColor: "transparent"}}>
             <HeaderBar />
             <ScrollView
                 contentContainerStyle={{flexGrow: 1}}
+                style={{padding: 16}}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
-                <Layout style={{marginVertical: 10, display: "flex", alignItems: "center"}}>
-                    <Image
-                        source={{uri: `data:image/jpeg;base64,${props.userProfilePic}`}}
-                        style={{width: 100, height: 100, borderRadius: IMAGE_RADIUS, marginBottom: 20}}/>
-                    <Text category="h3">{props.userProfile.nick}</Text>
+                <Layout style={{marginVertical: 10, display: "flex", alignItems: "center", backgroundColor: "transparent"}}>
+                    <SafeImage
+                        base64={profilePicture}
+                        size={150}/>
+                    <Text category="h3" style={{marginTop: 20}}>{props.userProfile.nick}</Text>
                     <Text category="label">{props.userProfile.bio}</Text>
                     <Button
                         style={styles.searchButton}
                         accessoryLeft={() => (
                             <Ionicons name="search" size={20} color="white"/>
                         )}
-                        onPress={() => router.push('/searchScreen')}>
+                        onPress={() => router.replace('/background/searchScreen')}>
                         Hledat spojení
                     </Button>
 
                 </Layout>
-                <Layout style={{marginVertical: 10, display: "flex"}}>
+                <Layout style={{marginVertical: 10, display: "flex", backgroundColor: "transparent"}}>
                     <Text category="label" appearance="hint">Žádosti</Text>
                     {likes.length > 0 ? (
-                        <Layout style={{display: "flex", flexDirection: "row", flexWrap: "wrap"}}>
+                        <Layout style={{display: "flex", flexDirection: "row", flexWrap: "wrap",  backgroundColor: "transparent"}}>
                             {likes.map((item) => (
                                 <TouchableOpacity key={item.interaction.id} style={{margin: 5}} onPress={() => {
                                     setSelectedLike(item);
                                     setModalVisible(true);
                                 }}>
                                     <Layout style={{alignItems: 'center', width: 60}}>
-                                        <SafeImage base64={profilePicttures.find(f => f.userId === item.userProfile.id)?.base64Data} size={40}/>
+                                        <SafeImage base64={profilePictureModels.find(f => f.userId === item.userProfile.id)?.base64Data} size={40}/>
                                         <Text category="s2" style={{marginTop: 4, textAlign: 'center', fontSize: 10}}>
                                             {item.userProfile.nick}
                                         </Text>
@@ -195,9 +214,11 @@ export function HomeScreen(props: HomeScreenProps) {
                         </Text>
                     )}
                 </Layout>
-                <Layout style={{flex: 1, marginVertical: 10, display: "flex"}}>
+                <Layout style={{flex: 1, marginVertical: 10, display: "flex",  backgroundColor: "transparent"}}>
                     <Text category="label" appearance="hint">Spojení</Text>
-                    <List
+                    <FlatList
+                        style={{ backgroundColor: "transparent"}}
+                        scrollEnabled={false}
                         data={matches}
                         renderItem={renderItem}
                     />

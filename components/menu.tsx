@@ -1,54 +1,144 @@
-import React from 'react';
-import { Layout, Button } from '@ui-kitten/components';
+import React, {useEffect, useRef, useState} from 'react';
+import {Alert, Animated, Dimensions, StyleSheet} from 'react-native';
+import { Layout, Button, Text, useTheme } from '@ui-kitten/components';
 import { Feather } from '@expo/vector-icons';
-import { Dimensions } from 'react-native';
+import BackButton from "@/components/backButton";
+import {profilePictureService} from "@/services/profilePictureService";
+import {SafeImage} from "@/components/safeImage";
+import {userProfileService} from "@/services/userProfileService";
+import {useRouter} from "expo-router";
 
-const screenHeight = Dimensions.get('window').height;
+const screenWidth = Dimensions.get('window').width;
 
 const menuItems = [
-    { title: 'Profil', icon: 'user' },
-    { title: 'Zprávy', icon: 'message-circle' },
-    { title: 'Nastavení', icon: 'settings' },
-    { title: 'Odhlásit se', icon: 'log-out' },
+    { title: 'Domů', icon: 'home' , page: "/background" },
+    { title: 'Upravit Profil', icon: 'user' , page: "/background/editProfileScreen" },
+    { title: 'Hledat spojení', icon: 'search', page: '/background/searchScreen' },
+    { title: 'Pravidla a podmínky', icon: 'file-text', page: "/background/eula" },
 ] as const;
 
-export const Menu = () => {
+type DrawerMenuProps = {
+    visible: boolean;
+    onClose: () => void;
+};
+
+export const DrawerMenu = ({ visible, onClose }: DrawerMenuProps) => {
+    const [profilePic, setProfilePic] = useState<string | undefined>(undefined);
+    const router = useRouter();
+
+    const translateX = useRef(new Animated.Value(-screenWidth)).current;
+    const theme = useTheme();
+
+    const loadData = async () => {
+        setProfilePic((await profilePictureService.getProfilePicture())?.base64Data);
+
+    }
+
+    const deleteProfile = async () => {
+        Alert.alert(
+            'Opravdu chcete smazat účet?',
+            'Tento krok je nevratný. Váš účet nebude možné obnovit.',
+            [
+                {
+                    text: 'Zrušit',
+                    style: 'cancel',
+                },
+                {
+                    text: 'Smazat účet',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await userProfileService.deleteMyProfileAsync();
+                            router.replace('/background');
+                        } catch {
+                            Alert.alert('Chyba', 'Nepodařilo se smazat účet. Zkuste to později.');
+                        }
+                    },
+                },
+            ],
+            { cancelable: false }
+        );
+    };
+
+    useEffect(() => {
+        loadData().catch(console.error);
+        Animated.timing(translateX, {
+            toValue: visible ? 0 : -screenWidth,
+            duration: 300,
+            useNativeDriver: true,
+        }).start();
+
+    }, [visible]);
+
+    const backgroundColor = theme['background-basic-color-3'];
+
+
     return (
-        <Layout
-            style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: screenHeight,
-                backgroundColor: '#fff',
-                zIndex: 1000,
-                paddingTop: 60,
-                paddingHorizontal: 20,
-            }}
-        >
-            {menuItems.map(item => (
+        <Animated.View style={[styles.container, { backgroundColor, transform: [{ translateX }] }]}>
+            <Layout style={[styles.content, { backgroundColor }]}>
+                <BackButton onPress={onClose}/>
+                <Text category="label" appearance="hint" style={{width: "100%", marginBottom: 20}}>Nabídka </Text>
+                <SafeImage size={100} base64={profilePic} />
                 <Button
-                    key={item.title}
-                    appearance="ghost"
-                    onPress={() => {
-                        console.log(`${item.title} pressed`);
-                    }}
-                    accessoryLeft={() => (
-                        <Feather name={item.icon} size={20} color="#333" style={{ marginRight: 8 }} />
-                    )}
-                    style={{
-                        justifyContent: 'flex-start',
-                        paddingVertical: 14,
-                        paddingHorizontal: 12,
-                        borderBottomWidth: 0.5,
-                        borderColor: '#ddd',
-                        marginBottom: 6,
-                    }}
-                >
-                    {item.title}
+                    status="danger"
+                    appearance="outline"
+                    style={{marginTop: 10, marginBottom: 30}}
+                    onPress={deleteProfile}>
+                    Odstranit účet
                 </Button>
-            ))}
-        </Layout>
+
+                {menuItems.map(item => (
+                    <Button
+                        key={item.title}
+                        appearance="ghost"
+                        onPress={() => {
+                            onClose();
+                            router.replace(item.page);
+                        }}
+                        accessoryLeft={(props) => (
+                            <Feather
+                                name={item.icon}
+                                size={20}
+                                color={(props?.style as any)?.color ?? theme['text-basic-color']}
+                                style={{ marginRight: 8 }}
+                            />
+                        )}
+                        style={styles.menuItem}
+                    >
+                        {item.title}
+                    </Button>
+                ))}
+            </Layout>
+        </Animated.View>
     );
 };
+
+const styles = StyleSheet.create({
+    container: {
+        ...StyleSheet.absoluteFillObject,
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        bottom: 0,
+        width: screenWidth * 0.75,
+        zIndex: 1000,
+        elevation: 10,
+    },
+    content: {
+        flex: 1,
+        alignItems: 'center',
+        paddingTop: 60,
+        paddingHorizontal: 20,
+    },
+    menuItem: {
+        justifyContent: 'flex-start',
+        alignSelf: 'stretch',
+        paddingVertical: 14,
+        paddingHorizontal: 12,
+        borderBottomWidth: 0.5,
+        borderColor: '#444',
+        marginBottom: 6,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+});

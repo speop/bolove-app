@@ -33,3 +33,23 @@ export class UserProfile {
         this.instagram = data.instagram;
     }
 }
+
+
+export class UserProfileRegistrationRequest extends UserProfile {
+    photo: string;
+
+    constructor(data: {
+        id?: string;
+        nick: string;
+        gender: Gender;
+        age: number;
+        lookingFor: LookingForType;
+        photo: string;
+        bio?: string;
+        city?: string;
+        instagram?: string;
+    }) {
+        super(data);
+        this.photo = data.photo;
+    }
+}

@@ -6,6 +6,7 @@ import {UserProfilePictureDto, UserSyncMapDto} from "@/dto/profilePictureDto";
 import {apiService} from "@/services/apiService";
 import asyncStorage from "@react-native-async-storage/async-storage/src/AsyncStorage";
 import {AsyncLock} from "@/lib/asyncLock";
+import {getUserProfileAsync} from "expo-dev-launcher/bundle/functions/getUserProfileAsync";
 
 const lock = new AsyncLock();
 
@@ -32,7 +33,7 @@ export const profilePictureService = {
 
         try{
             const pictures = await apiService.post<UserProfilePictureDto[]>("/profilePictures/get", mapDto, {token: token});
-            console.log(metadata);
+
             for await (const picture of pictures) {
                 let meta = metadata.find(item => item.userId === picture.userId);
                 if(!meta){
@@ -68,6 +69,20 @@ export const profilePictureService = {
 
         lock.release();
         return profilePictures;
+    },
+
+    getProfilePicture: async (): Promise<ProfilePictureModel | undefined> => {
+        const userId = await userProfileService.getUserId();
+        if (!userId) return undefined;
+
+        try {
+            const pp = await profilePictureService.getProfilePictures([userId]);
+            if(!pp || pp.length === 0) return undefined;
+            return pp[0];
+        }
+        catch(error){ console.error("Error while retrieving profile picture", error); }
     }
+
+
 
 }

@@ -57,7 +57,6 @@ const styles = StyleSheet.create({
     modalContainer: {
         flex: 1,
         padding: 20,
-        backgroundColor: 'white',
         borderRadius: 10,
     },
     buttonsRow: {

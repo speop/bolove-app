@@ -8,7 +8,7 @@ type BackButtonProps = {
     size?: number;
 };
 
-export default function BackButton({ onPress, color = '#333', size = 28 }: BackButtonProps) {
+export default function BackButton({ onPress, color = '#ccc', size = 28 }: BackButtonProps) {
     return (
         <TouchableOpacity
             onPress={onPress}

@@ -32,6 +32,7 @@ async function request<T>(
         headers['Authorization'] = `Bearer ${options.token}`;
     }
 
+    console.log(`${method} - http${USE_SSL ? "s" : ""}:${API_BASE_URL}${endpoint}`);
     const response = await fetch(`http${USE_SSL ? "s" : ""}:${API_BASE_URL}${endpoint}`, {
         method,
         headers,
@@ -49,7 +50,13 @@ async function request<T>(
     }
 
     // For all other successful responses, attempt to parse the body as JSON
-    return await response.json() as T;
+    const text = await response.text();
+
+    if (!text) {
+        return {} as T;
+    }
+
+    return JSON.parse(text) as T;
 }
 
 export const apiService = {

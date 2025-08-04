@@ -1,7 +1,9 @@
-import React, {useEffect, useState} from 'react';
+import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { Button, Layout, Card, Text } from '@ui-kitten/components';
+import {Button, Layout, Text, useTheme} from '@ui-kitten/components';
 import Markdown from 'react-native-markdown-display';
+import {useRouter} from "expo-router";
+import {HeaderBar} from "@/components/headerBars";
 
 const eulaText = `
 **1. Účel Aplikace**: Aplikace **UNILOVE** slouží k seznamování, hodnocení a párování uživatelů. Funkce vyhledávání a párování budou dostupné pouze v období od 21. srpna 2025 do 24. srpna 2025.
@@ -21,23 +23,27 @@ const eulaText = `
 **8. Závěrečná ustanovení**: Tato EULA se řídí právními předpisy platnými v zemi, kde byla aplikace stažena, a jakékoli spory budou řešeny příslušnými soudy v této jurisdikci.
 `
 
+export type EulaProps = {
+    embedded?: boolean;
+};
 
-const Eula = ({ navigation }) => {
+const Eula = (props: EulaProps) => {
+    const router = useRouter();
+    const theme = useTheme();
+
     const handleClose = () => {
-        navigation.goBack();
+       router.back();
     };
 
     return (
         <Layout style={styles.container}>
+            {!props.embedded && <HeaderBar />}
             <ScrollView style={styles.scrollView}>
                 <Text category="h6">End User License Agreement (EULA)</Text>
-                <Markdown style={styles.paragraph}>{eulaText}</Markdown>
-                    <Button
-                        style={styles.button}
-                        onPress={handleClose}
-                    >
-                        Zavřít
-                    </Button>
+                <Markdown style={{...markdownStyles,
+                    body: { color: theme['text-basic-color'] },
+                    heading1: { color: theme['text-basic-color'] },
+                    heading2: { color: theme['text-basic-color'] }}}>{eulaText}</Markdown>
             </ScrollView>
         </Layout>
     );
@@ -45,6 +51,7 @@ const Eula = ({ navigation }) => {
 
 const styles = StyleSheet.create({
     container: {
+        backgroundColor: "transparent",
         flex: 1,
         padding: 20,
     },
@@ -60,5 +67,11 @@ const styles = StyleSheet.create({
         marginTop: 20,
     },
 });
+
+const markdownStyles = {
+    paragraph: {
+        marginBottom: 12,
+    },
+};
 
 export default Eula;
