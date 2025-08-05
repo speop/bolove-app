@@ -11,6 +11,7 @@ import { Anton_400Regular } from '@expo-google-fonts/anton';
 
 import {getExpoPushTokenAsync} from "expo-notifications";
 import {HomeScreen} from "@/app/background/homeScreen";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function Index() {
 
@@ -23,9 +24,6 @@ export default function Index() {
     let [fontsLoaded] = useFonts({
         Anton_400Regular,
     });
-
-
-
 
     const handleNotification = (notification: Notifications.Notification) => {
         setNotification(notification);

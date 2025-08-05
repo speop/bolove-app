@@ -2,8 +2,8 @@ import {deviceService} from "@/services/deviceService";
 
 export const USE_SSL = true;
 
-/*/
-export const API_BASE_URL = "//192.168.0.179:5173";
+//*/
+export const API_BASE_URL = "//unilove.xyz";
 /*/
 export const API_BASE_URL = "//127.0.0.1:5173";
 //*/

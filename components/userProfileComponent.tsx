@@ -8,12 +8,10 @@ import {
     View,
     Linking,
     Alert,
-    Modal,
-    Pressable,
 } from "react-native";
 import FullscreenImageModal from "@/components/fullScreenImageModal";
 
-export default function UserProfileComponent(props: { userProfile: UserProfile }) {
+export default function UserProfileComponent(props: { userProfile: UserProfile, userProfilePhoto: string | undefined }) {
     const [isImageFullscreen, setIsImageFullscreen] = useState(false);
 
     const openInstagram = (handle: string) => {
@@ -33,12 +31,12 @@ export default function UserProfileComponent(props: { userProfile: UserProfile }
             {/* MAIN CONTENT*/}
             <Layout style={styles.centeredHeader}>
                 <TouchableOpacity onPress={() => setIsImageFullscreen(true)}>
-                    <SafeImage size={200} base64={props.userProfile.photo} />
+                    <SafeImage size={200} base64={props.userProfilePhoto} />
                 </TouchableOpacity>
                 <FullscreenImageModal
                     visible={isImageFullscreen}
                     onClose={() => setIsImageFullscreen(false)}
-                    base64={props.userProfile.photo}
+                    base64={props.userProfilePhoto}
                 />
                 <Text category="h3" style={styles.centerText}>{props.userProfile.nick}</Text>
                 <Text category="label" style={styles.centerText}>{props.userProfile.bio}</Text>

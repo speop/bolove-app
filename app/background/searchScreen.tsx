@@ -13,6 +13,7 @@ import {InteractionType} from "@/dto/interactionDto";
 import {interactionService} from "@/services/interactionService";
 import useProfileStore from "@/store/useProfileStore";
 import {profilePictureService} from "@/services/profilePictureService";
+import {profile} from "@expo/fingerprint/build/utils/Profile";
 
 type Point = { x: number; y: number };
 
@@ -24,7 +25,7 @@ const MAX_ATTEMPTS = 1000;
 
 export default function SearchScreen() {
     const [positions, setPositions] = useState<Point[]>([]);
-    const [selectedDiscover, setSelectedDiscover] = useState<UserProfileDto | null>(null);
+    const [selectedDiscover, setSelectedDiscover] = useState<UserProfileDto & { photo: string } | undefined>(undefined);
     const [modalVisible, setModalVisible] = useState<boolean>(false);
     const [loading, setLoading] = useState(false);
     const [loaderOpacity, setLoaderOpacity] = useState<number>(0.4);
@@ -156,7 +157,7 @@ export default function SearchScreen() {
 
         interactionService.interact(selectedDiscover.id, interaction).catch(() => {})
         removeProfile(selectedDiscover)
-        setSelectedDiscover(null);
+        setSelectedDiscover(undefined);
         setLoading(false);
     }
 
@@ -219,6 +220,7 @@ export default function SearchScreen() {
             <RatingModal opened={modalVisible}
                          invokeClose={() => setModalVisible(false)}
                          userProfile={selectedDiscover}
+                         userProfilePhoto={selectedDiscover?.photo}
                          invokeLikeAsync={() => rateDiscoverAsync(InteractionType.Like)}
                          invokeDislikeAsync={() => rateDiscoverAsync(InteractionType.Dislike)} />
         </Layout>

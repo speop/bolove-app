@@ -13,6 +13,7 @@
       "bundleIdentifier": "cz.boapps.unilove",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "NSUserNotificationUsageDescription": "Aplikace používá notifikace k informování o nových událostech.",
         "NSPhotoLibraryUsageDescription": "Tato aplikace potřebuje přístup k vašim fotografiím, aby je mohla nahrávat a zobrazovat v aplikaci."
       }
     },

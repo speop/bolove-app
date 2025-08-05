@@ -199,7 +199,7 @@ export function HomeScreen(props: HomeScreenProps) {
                                     setSelectedLike(item);
                                     setModalVisible(true);
                                 }}>
-                                    <Layout style={{alignItems: 'center', width: 60}}>
+                                    <Layout style={{alignItems: 'center', width: 60, backgroundColor: "transparent"}}>
                                         <SafeImage base64={profilePictureModels.find(f => f.userId === item.userProfile.id)?.base64Data} size={40}/>
                                         <Text category="s2" style={{marginTop: 4, textAlign: 'center', fontSize: 10}}>
                                             {item.userProfile.nick}

@@ -218,7 +218,7 @@ const ChatScreen = () => {
                 <Layout style={styles.modalContainer}>
                     <BackButton onPress={() => setIsPartnerModalOpen(false)} />
                     {toUser && (
-                        <UserProfileComponent userProfile={toUser} />
+                        <UserProfileComponent userProfile={toUser} userProfilePhoto={toUserProfilePicture} />
                     )}
                 </Layout>
             </Modal>

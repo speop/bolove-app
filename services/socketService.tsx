@@ -46,12 +46,10 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
 
     const setupSocket = async () => {
-        // Pokud už máme socket aktivní nebo se připojujeme, nic nedělej
         if (socketRef.current && (socketRef.current.readyState === WebSocket.OPEN || socketRef.current.readyState === WebSocket.CONNECTING)) {
             return;
         }
 
-        // Získat token a hardwareId
         const token = await userProfileService.getTokenAsync();
         const hardwareId = await deviceService.getUniqueId();
 

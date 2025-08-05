@@ -12,6 +12,7 @@ type RatingModalProps = ModalProps & {
     opened: boolean;
     invokeClose: () => void;
     userProfile: UserProfile | null | undefined;
+    userProfilePhoto: string | undefined;
     invokeLikeAsync: () => Promise<void>;
     invokeDislikeAsync: () => Promise<void>;
 };
@@ -31,7 +32,7 @@ const RatingModal = (props: RatingModalProps)=> {
             <Layout style={styles.modalContainer}>
                 <BackButton onPress={props.invokeClose} />
                 {props.userProfile && (
-                    <UserProfileComponent userProfile={props.userProfile} />
+                    <UserProfileComponent userProfile={props.userProfile} userProfilePhoto={props.userProfilePhoto} />
                 )}
                 <Layout style={styles.buttonsRow}>
                     <TouchableOpacity
@@ -41,7 +42,7 @@ const RatingModal = (props: RatingModalProps)=> {
                     </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.circleButton, styles.likeButton]}
-                        onPress={props.invokeDislikeAsync}>
+                        onPress={props.invokeLikeAsync}>
                         <Ionicons name="heart" size={32} color="white" />
                     </TouchableOpacity>
                 </Layout>
