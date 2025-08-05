@@ -1,38 +1,25 @@
-import {View, StyleSheet, KeyboardAvoidingView, Dimensions, Platform} from "react-native";
-//import {ProfileData} from "@/objects/profileData";
+import {View, StyleSheet} from "react-native";
 import {useEffect, useState} from "react";
 import HeartLoader from "@/components/loader";
 import {userProfileService} from "@/services/userProfileService";
 import {Layout, Text} from "@ui-kitten/components";
 import {ProfileComponent} from "@/components/profileComponent";
 import {UserProfile, UserProfileRegistrationRequest} from "@/models/userProfile";
-import { useFonts } from 'expo-font';
-import { Anton_400Regular } from '@expo-google-fonts/anton';
 
-import {getExpoPushTokenAsync} from "expo-notifications";
 import {HomeScreen} from "@/app/background/homeScreen";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import asyncStorage from "@react-native-async-storage/async-storage/src/AsyncStorage";
 
 export default function Index() {
 
     const [user, setUser] = useState<UserProfile | null>(null);
-    const [userProfilePic, setUserProfilePic] = useState<string | undefined>(undefined);
     const [loading, setLoading] = useState(false);
     const [jwtToken, setJwtToken] = useState<string | null>(null);
-    const [expoPushToken, setExpoPushToken] = useState<string | undefined>(undefined);
-    const [notification, setNotification] = useState<Notifications.Notification | null>(null);
-    let [fontsLoaded] = useFonts({
-        Anton_400Regular,
-    });
-
-    const handleNotification = (notification: Notifications.Notification) => {
-        setNotification(notification);
-        console.log('Příchozí notifikace:', notification);
-    };
 
 
     const fetchUserProfile = async () => {
-        setExpoPushToken(await  userProfileService.getPushTokenAsync())
+        // just to make sure we have correctly set up expo notifications.
+
+        await  userProfileService.validatePushTokenAsync();
         const user = await userProfileService.getUserProfile();
         setUser(user);
 
@@ -51,6 +38,8 @@ export default function Index() {
 
         fetchData().catch(err => console.error(err));
     }, []);
+
+
 
     const registerUser = async (userProfile: UserProfileRegistrationRequest) => {
         setLoading(true);

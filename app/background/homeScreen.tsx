@@ -18,10 +18,16 @@ import {profilePictureService} from "@/services/profilePictureService";
 import {HeaderBar} from "@/components/headerBars";
 import {NotificationType, WsNotificationPayload} from "@/dto/socketDto";
 import {useSocket} from "@/services/socketService";
+import * as Notifications from "expo-notifications";
+import FullscreenImageModal from "@/components/fullScreenImageModal";
 
 export type HomeScreenProps = {
     userProfile: UserProfile;
     setLoading: Function;
+}
+
+type NotificationPayload = {
+    interactionId?: string;
 }
 
 export function HomeScreen(props: HomeScreenProps) {
@@ -33,9 +39,11 @@ export function HomeScreen(props: HomeScreenProps) {
     const [latestMessages, setLatestMessages] = useState<MessageDto[] | null>(null);
     const [modalVisible, setModalVisible] = useState(false);
     const [selectedLike, setSelectedLike] = useState<InteractionModel | null>(null);
+    const [selectedLikeProfilePic, setSelectedLikeProfilePic] = useState<string | undefined>(undefined);
     const [refreshing, setRefreshing] = useState(false);
     const [profilePicture, setProfilePicture] = useState<string | undefined>(undefined);
     const [profilePictureModels, setProfilePictures] = useState<ProfilePictureModel[]>([]);
+    const [isImageFullscreen, setIsImageFullscreen] = useState(false);
 
 
     const interactAsync = async (interaction: InteractionType) => {
@@ -59,6 +67,7 @@ export function HomeScreen(props: HomeScreenProps) {
 
         setLikes(await interactionService.getLikes());
         setSelectedLike(null);
+        setSelectedLikeProfilePic(undefined);
 
         props.setLoading(false);
         if (!success) {
@@ -166,6 +175,49 @@ export function HomeScreen(props: HomeScreenProps) {
         };
     }, []);
 
+    useEffect(() => {
+        const responseListener = Notifications.addNotificationResponseReceivedListener(async response => {
+            const notificationData = response.notification.request.content.data;
+            const type = notificationData?.type as NotificationType;
+            const payload = response.notification.request.content.data.payload as NotificationPayload;
+
+            console.log("📲 User opened the notification:", type, payload);
+
+            switch (type) {
+                case NotificationType.Message:
+                case NotificationType.Match:
+                    // wait for interaction data to load, then open
+                    await loadData();
+                    const foundInteraction = [...likes, ...matches].find(
+                        i => i.interaction.id === payload?.interactionId
+                    );
+                    if (foundInteraction) {
+                        await openInteraction(foundInteraction);
+                    }
+                    break;
+
+                case NotificationType.Like:
+                    await loadData();
+
+                    /*
+                    const firstLike = likes[0]; // or custom selection
+                    if (firstLike) {
+                        setSelectedLike(firstLike);
+                        setModalVisible(true);
+                    }*/
+                    break;
+
+                default:
+                    console.log("⚠️ Unknown notification type");
+                    break;
+            }
+        });
+
+        return () => {
+            responseListener.remove();
+        };
+    }, [likes, matches]);
+
 
     return (
         <Layout style={{flex: 1, width: '100%', backgroundColor: "transparent"}}>
@@ -175,9 +227,11 @@ export function HomeScreen(props: HomeScreenProps) {
                 style={{padding: 16}}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
                 <Layout style={{marginVertical: 10, display: "flex", alignItems: "center", backgroundColor: "transparent"}}>
-                    <SafeImage
-                        base64={profilePicture}
-                        size={150}/>
+                    <TouchableOpacity onPress={() => setIsImageFullscreen(true)}>
+                        <SafeImage
+                            base64={profilePicture}
+                            size={150}/>
+                    </TouchableOpacity>
                     <Text category="h3" style={{marginTop: 20}}>{props.userProfile.nick}</Text>
                     <Text category="label">{props.userProfile.bio}</Text>
                     <Button
@@ -194,19 +248,22 @@ export function HomeScreen(props: HomeScreenProps) {
                     <Text category="label" appearance="hint">Žádosti</Text>
                     {likes.length > 0 ? (
                         <Layout style={{display: "flex", flexDirection: "row", flexWrap: "wrap",  backgroundColor: "transparent"}}>
-                            {likes.map((item) => (
+                            {likes.map((item) =>{
+                                const pp = profilePictureModels.find(f => f.userId === item.userProfile.id)?.base64Data;
+                                return (
                                 <TouchableOpacity key={item.interaction.id} style={{margin: 5}} onPress={() => {
                                     setSelectedLike(item);
+                                    setSelectedLikeProfilePic(pp)
                                     setModalVisible(true);
                                 }}>
                                     <Layout style={{alignItems: 'center', width: 60, backgroundColor: "transparent"}}>
-                                        <SafeImage base64={profilePictureModels.find(f => f.userId === item.userProfile.id)?.base64Data} size={40}/>
+                                        <SafeImage base64={pp} size={40}/>
                                         <Text category="s2" style={{marginTop: 4, textAlign: 'center', fontSize: 10}}>
                                             {item.userProfile.nick}
                                         </Text>
                                     </Layout>
                                 </TouchableOpacity>
-                            ))}
+                            )})}
                         </Layout>
                     ) : (
                         <Text category="s2" style={{margin: 10, fontStyle: "italic", color: "#888"}}>
@@ -226,9 +283,15 @@ export function HomeScreen(props: HomeScreenProps) {
             </ScrollView>
             <RatingModal opened={modalVisible}
                          userProfile={selectedLike?.userProfile}
+                         userProfilePhoto={selectedLikeProfilePic}
                          invokeClose={() => setModalVisible(false)}
                          invokeDislikeAsync={() => interactAsync(InteractionType.Block)}
                          invokeLikeAsync={() => interactAsync(InteractionType.Match)}/>
+            <FullscreenImageModal
+                visible={isImageFullscreen}
+                onClose={() => setIsImageFullscreen(false)}
+                base64={profilePicture}
+            />
         </Layout>
     )
 }

@@ -29,7 +29,12 @@ export const userProfileService = {
             hardwareId: await deviceService.getUniqueId(),
         };
 
-        user.pushToken = await userProfileService.getPushTokenAsync(true);
+        try{
+            user.pushToken = await userProfileService._generatePushToken();
+        }catch (error){
+            console.error("Error while generating push token", error);
+        }
+
 
         let token: string | null = null;
         try {
@@ -45,6 +50,63 @@ export const userProfileService = {
 
     },
 
+    validatePushTokenAsync: async (forceRefresh? : true): Promise<void> => {
+        let pushToken;
+        let serverPushToken;
+
+        const token = await userProfileService.getTokenAsync()
+        if (!token) return;
+
+        const getExpoPushToken = async () => {
+            if (!forceRefresh) {
+                pushToken = await AsyncStorage.getItem('expoPushToken');
+                if (pushToken) return;
+            }
+            try{
+                pushToken = await userProfileService._generatePushToken();
+            }
+            catch(error){
+                console.error("Error while generating push token", error);
+            }
+
+        }
+        const getServerPushToken = async () => {
+            try {
+                serverPushToken = await apiService.get<string>(`/users/push-token`, {token: token })
+            }
+            catch(error){
+                console.error("Error while reading push token from server", error);
+            }
+        }
+
+        await Promise.all([
+            getExpoPushToken(),
+            getServerPushToken()
+        ]);
+
+        if(serverPushToken === pushToken) return;
+        try {
+            console.log(token);
+            await apiService.post(`/users/set-push-token`, JSON.stringify(pushToken), {token: token });
+        }
+        catch(error){
+            console.error("Error while setting push token", error);
+        }
+    },
+
+    _generatePushToken: async (): Promise<string | undefined> => {
+        const { status } = await Notifications.requestPermissionsAsync();
+        if (status === 'granted') {
+            const tokenResponse = await Notifications.getExpoPushTokenAsync();
+            const pushToken = tokenResponse.data;
+            await AsyncStorage.setItem('expoPushToken', pushToken);
+            return pushToken;
+
+        } else {
+            console.warn('Push notification permission not granted');
+        }
+    },
+
     updateUserAsync: async (userProfile: UserProfileRegistrationRequest): Promise<void> => {
         const token = await userProfileService.getTokenAsync()
         if (!token) return;
@@ -56,32 +118,6 @@ export const userProfileService = {
             console.error('Error occurred during token decode:', e);
         }
     },
-
-    getPushTokenAsync : async (forceRefresh: boolean = false): Promise<string | undefined> => {
-        try {
-            if (!forceRefresh) {
-                const savedToken = await AsyncStorage.getItem('expoPushToken');
-                if (savedToken) {
-                    return savedToken;
-                }
-            }
-
-            const { status } = await Notifications.requestPermissionsAsync();
-            if (status === 'granted') {
-                const tokenResponse = await Notifications.getExpoPushTokenAsync();
-                const expoPushToken = tokenResponse.data;
-                await AsyncStorage.setItem('expoPushToken', expoPushToken);
-                return expoPushToken;
-            } else {
-                console.warn('Push notification permission not granted');
-            }
-        } catch (e) {
-            console.error('Error getting Expo Push Token:', e);
-        }
-
-        return undefined;
-    },
-
     getUserId: async (): Promise<string | null> => {
         const token = await userProfileService.getTokenAsync()
         if (!token) return null;

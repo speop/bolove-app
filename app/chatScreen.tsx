@@ -277,6 +277,8 @@ export default ChatScreen;
 const styles = StyleSheet.create({
     screen: {
         flex: 1,
+        borderTopRightRadius: 15,
+        borderTopLeftRadius: 15,
     },
     header: {
         height: 60,
@@ -309,11 +311,11 @@ const styles = StyleSheet.create({
         maxWidth: '80%',
     },
     myMessage: {
-        backgroundColor: '#4CAF50',
+        backgroundColor: '#5A7684',
         alignSelf: 'flex-end',
     },
     otherMessage: {
-        backgroundColor: '#555555',
+        backgroundColor: '#817D8C',
         alignSelf: 'flex-start',
     },
     inputWrapper: {
@@ -337,7 +339,7 @@ const styles = StyleSheet.create({
     },
     timestamp: {
         fontSize: 10,
-        color: '#666',
+        color: '#B4B8C2',
         marginBottom: 4,
         textAlign: 'right',
     },

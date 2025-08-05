@@ -1,12 +1,10 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import {userProfileService} from "@/services/userProfileService";
 import {ProfilePictureModel} from "@/models/profilePictureModel";
-import {profileMetadataStore, ProfilePictureStorageMetadata} from "@/store/profilePictureMetadataStore";
+import {profileMetadataStore} from "@/store/profilePictureMetadataStore";
 import {UserProfilePictureDto, UserSyncMapDto} from "@/dto/profilePictureDto";
 import {apiService} from "@/services/apiService";
 import asyncStorage from "@react-native-async-storage/async-storage/src/AsyncStorage";
 import {AsyncLock} from "@/lib/asyncLock";
-import {getUserProfileAsync} from "expo-dev-launcher/bundle/functions/getUserProfileAsync";
 
 const lock = new AsyncLock();
 

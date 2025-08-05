@@ -4,7 +4,7 @@ import { UserProfileDto } from "@/dto/userProfileDto";
 
 interface UserProfileStoreState {
     profiles: (UserProfileDto & { photo: string })[];
-    setProfiles: (profiles: UserProfileDto[]) => void;
+    setProfiles: (profiles: (UserProfileDto & { photo: string })[]) => void;
     remove: (profile: UserProfileDto) => void;
     reset: () => void;
 }

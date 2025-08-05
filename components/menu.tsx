@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Alert, Animated, Dimensions, StyleSheet} from 'react-native';
+import {Alert, Animated, Dimensions, Linking, StyleSheet} from 'react-native';
 import { Layout, Button, Text, useTheme } from '@ui-kitten/components';
 import { Feather } from '@expo/vector-icons';
 import BackButton from "@/components/backButton";
@@ -108,6 +108,20 @@ export const DrawerMenu = ({ visible, onClose }: DrawerMenuProps) => {
                         {item.title}
                     </Button>
                 ))}
+                <Button
+                    appearance="ghost"
+                    style={styles.menuItem}
+                    onPress={() => Linking.openURL('https://unilove.xyz/redirect-date')}
+                    accessoryLeft={(props) => (
+                        <Feather
+                            name="user-plus"
+                            size={20}
+                            color={(props?.style as any)?.color ?? theme['text-basic-color']}
+                            style={{ marginRight: 8 }}
+                        />
+                    )}>
+                    UNITED seznamka na živo
+                </Button>
             </Layout>
         </Animated.View>
     );
@@ -123,9 +137,13 @@ const styles = StyleSheet.create({
         width: screenWidth * 0.75,
         zIndex: 1000,
         elevation: 10,
+        borderTopRightRadius: 15,
+        borderBottomRightRadius: 15,
     },
     content: {
         flex: 1,
+        borderTopRightRadius: 15,
+        borderBottomRightRadius: 15,
         alignItems: 'center',
         paddingTop: 60,
         paddingHorizontal: 20,
