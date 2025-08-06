@@ -1,5 +1,15 @@
 import React, {createContext, ReactNode, useContext, useEffect, useRef, useState,} from 'react';
-import {Dimensions, FlatList, KeyboardAvoidingView, Platform, StyleSheet, TouchableOpacity, View,} from 'react-native';
+import {
+    Dimensions,
+    FlatList,
+    KeyboardAvoidingView,
+    Platform,
+    StyleSheet,
+    TouchableOpacity,
+    View,
+    AppState,
+    AppStateStatus
+} from 'react-native';
 import {Button, Input, Layout, Modal, Text, useTheme} from '@ui-kitten/components';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {useRouter} from 'expo-router';
@@ -16,50 +26,9 @@ import UserProfileComponent from "@/components/userProfileComponent";
 import {profilePictureService} from "@/services/profilePictureService";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import {interactionService} from "@/services/interactionService";
-import {userProfileService} from "@/services/userProfileService"; // Adjust the path to your model
-
-// ----------------------------
-// 🧠 Chat Context Definitions
-// ----------------------------
-
-export type ChatData = {
-    myId: string | null;
-    interactionId: string | null;
-    toUser: UserProfile | null;
-};
-
-type ChatState = ChatData & {
-    setChatData: (data: ChatData) => void;
-};
-
-const ChatContext = createContext<ChatState | undefined>(undefined);
-
-export const ChatProvider = ({ children }: { children: ReactNode }) => {
-    const [chatData, setChatDataState] = useState<ChatData>({
-        myId: null,
-        interactionId: null,
-        toUser: null,
-    });
-
-
-    // Updates chat data (called before navigation)
-    const updateChatData = (data: ChatData) => {
-        setChatDataState(prev => ({ ...prev, ...data }));
-    };
-
-    return (
-        <ChatContext.Provider value={{ ...chatData, setChatData: updateChatData }}>
-            {children}
-        </ChatContext.Provider>
-    );
-};
-
-// Custom hook to consume ChatContext
-export const useChat = () => {
-    const context = useContext(ChatContext);
-    if (!context) throw new Error('useChat must be used within ChatProvider');
-    return context;
-};
+import {userProfileService} from "@/services/userProfileService";
+import {usePushNotification} from "@/providers/pushNotification/pushNotificationContext";
+import {useChat} from "@/providers/chat/chatProvider"; // Adjust the path to your model
 
 // ----------------------------
 // 💬 ChatScreen Component
@@ -109,18 +78,21 @@ const ChatScreen = () => {
         setMessages(messages ?? []);
     }
 
-    useEffect(() => {
-        const handleMessage = async (data: WsNotificationPayload) => {
-            if(data.type !== NotificationType.Message || data.notificationKey !== interactionId) return;
-            await loadMessages();
-        };
-        loadMessages().catch(console.error);
-        addMessageListener(handleMessage);
+    const { consumeNotification } = usePushNotification();
 
-        return () => {
-            removeMessageListener(handleMessage);
-        };
-    }, []);
+    useEffect(() => {
+        const notification = consumeNotification();
+        if (!notification) return;
+
+        const type = notification.notification.request.content.data?.type as NotificationType;
+        const key = notification.notification.request.content.data?.notificationKey;
+
+        if (type === NotificationType.Message && key === interactionId) {
+            console.log('🔔 Received push notification for current chat, reloading messages...');
+            loadMessages().catch(console.error);
+        }
+    }, [interactionId]);
+
 
     useEffect(() => {
         const getToUserProfilePicture = async () =>{
@@ -136,6 +108,46 @@ const ChatScreen = () => {
         getToUserProfilePicture().catch(console.error);
 
     }, [toUser]);
+
+    const debounceTimeoutRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        const handleAppStateChange = (nextAppState: AppStateStatus) => {
+            if (nextAppState === 'active') {
+                if (debounceTimeoutRef.current !== null) {
+                    clearTimeout(debounceTimeoutRef.current);
+                }
+                debounceTimeoutRef.current = setTimeout(() => {
+                    loadMessages().catch(console.error);
+                }, 1000);
+            }
+        };
+
+        const subscription = AppState.addEventListener('change', handleAppStateChange);
+
+        return () => {
+            subscription.remove();
+            if (debounceTimeoutRef.current !== null) {
+                clearTimeout(debounceTimeoutRef.current);
+            }
+        };
+    }, []);
+
+    useEffect(() => {
+        const handleMessage = async (data: WsNotificationPayload) => {
+            if(data.type === NotificationType.Message || data.notificationKey !== interactionId) return;
+            await loadMessages();
+        };
+        loadMessages().catch(console.error);
+        addMessageListener(handleMessage);
+
+        return () => {
+            removeMessageListener(handleMessage);
+        };
+    }, []);
+
+
+
 
     return (
         <KeyboardAvoidingView

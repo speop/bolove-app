@@ -12,7 +12,6 @@ import RatingModal from "@/app/ratingModal";
 import {messageService} from "@/services/messageService";
 import {MessageDto} from "@/dto/messageDto";
 import {userProfileService} from "@/services/userProfileService";
-import {useChat} from "@/app/chatScreen";
 import {ProfilePictureModel} from "@/models/profilePictureModel";
 import {profilePictureService} from "@/services/profilePictureService";
 import {HeaderBar} from "@/components/headerBars";
@@ -20,14 +19,12 @@ import {NotificationType, WsNotificationPayload} from "@/dto/socketDto";
 import {useSocket} from "@/services/socketService";
 import * as Notifications from "expo-notifications";
 import FullscreenImageModal from "@/components/fullScreenImageModal";
+import {usePushNotification} from "@/providers/pushNotification/pushNotificationContext";
+import {useChat} from "@/providers/chat/chatProvider";
 
 export type HomeScreenProps = {
     userProfile: UserProfile;
     setLoading: Function;
-}
-
-type NotificationPayload = {
-    interactionId?: string;
 }
 
 export function HomeScreen(props: HomeScreenProps) {
@@ -52,7 +49,7 @@ export function HomeScreen(props: HomeScreenProps) {
 
         props.setLoading(true);
         let success: boolean;
-
+        console.log("Interacting with", selectedLike?.interaction?.id, "of type", interaction);
         switch (interaction) {
             case InteractionType.Match:
                 success = await interactionService.match(selectedLike.interaction.id);
@@ -165,8 +162,19 @@ export function HomeScreen(props: HomeScreenProps) {
 
     useEffect(() => {
         const handleNotification = async (data: WsNotificationPayload) => {
-            if(data.type === NotificationType.Message) return;
-            await loadData();
+            if(data.type === NotificationType.Message) {
+                console.log('💬 WS Message received, refreshing latest messages...');
+                try {
+                    const interactionIds = matches.map(m => m.interaction.id);
+                    if (interactionIds.length === 0) return;
+
+                    const latest = await messageService.getLatestMessagesByInteractionIds(interactionIds);
+                    setLatestMessages(latest);
+                } catch (e) {
+                    console.error('Failed to refresh latest messages:', e);
+                }
+            }
+            else await loadData();
         };
         addMessageListener(handleNotification);
 
@@ -175,49 +183,18 @@ export function HomeScreen(props: HomeScreenProps) {
         };
     }, []);
 
+    const { consumeNotification } = usePushNotification();
     useEffect(() => {
-        const responseListener = Notifications.addNotificationResponseReceivedListener(async response => {
-            const notificationData = response.notification.request.content.data;
-            const type = notificationData?.type as NotificationType;
-            const payload = response.notification.request.content.data.payload as NotificationPayload;
+        const notification = consumeNotification();
+        if (!notification) return;
 
-            console.log("📲 User opened the notification:", type, payload);
+        const type = notification.notification.request.content.data?.type as NotificationType;
 
-            switch (type) {
-                case NotificationType.Message:
-                case NotificationType.Match:
-                    // wait for interaction data to load, then open
-                    await loadData();
-                    const foundInteraction = [...likes, ...matches].find(
-                        i => i.interaction.id === payload?.interactionId
-                    );
-                    if (foundInteraction) {
-                        await openInteraction(foundInteraction);
-                    }
-                    break;
-
-                case NotificationType.Like:
-                    await loadData();
-
-                    /*
-                    const firstLike = likes[0]; // or custom selection
-                    if (firstLike) {
-                        setSelectedLike(firstLike);
-                        setModalVisible(true);
-                    }*/
-                    break;
-
-                default:
-                    console.log("⚠️ Unknown notification type");
-                    break;
-            }
-        });
-
-        return () => {
-            responseListener.remove();
-        };
-    }, [likes, matches]);
-
+        if (type === NotificationType.Match || type === NotificationType.Like) {
+            console.log('🔔 Received push notification for Match or Like, refreshing data...');
+            loadData().catch(console.error);
+        }
+    }, []);
 
     return (
         <Layout style={{flex: 1, width: '100%', backgroundColor: "transparent"}}>
@@ -295,6 +272,8 @@ export function HomeScreen(props: HomeScreenProps) {
         </Layout>
     )
 }
+
+export default HomeScreen;
 
 
 const styles = StyleSheet.create({
