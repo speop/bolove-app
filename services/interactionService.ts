@@ -1,10 +1,23 @@
 import {userProfileService} from "@/services/userProfileService";
 import {apiService} from "@/services/apiService";
 import {InteractionModel} from "@/models/interactionModel";
-import {InteractionRequestDto, InteractionType} from "@/dto/interactionDto";
+import {InteractionDto, InteractionRequestDto, InteractionType} from "@/dto/interactionDto";
 import uuid from "react-native-uuid";
 
 export const interactionService = {
+    getInteraction: async (interactionId: string): Promise<InteractionDto | undefined> => {
+        const token = await userProfileService.getTokenAsync()
+        if (!token) return;
+
+        try {
+            return await apiService.get<InteractionDto>(`/interactions/${interactionId}`, {token: token});
+        } catch (e) {
+            console.error('User profile load error:', e);
+        }
+
+        return;
+    },
+
     getLikes: async (): Promise<InteractionModel[]> => {
         const token = await userProfileService.getTokenAsync()
         if (!token) return [];

@@ -20,7 +20,6 @@ import {useSocket} from "@/services/socketService";
 import * as Notifications from "expo-notifications";
 import FullscreenImageModal from "@/components/fullScreenImageModal";
 import {usePushNotification} from "@/providers/pushNotification/pushNotificationContext";
-import {useChat} from "@/providers/chat/chatProvider";
 
 export type HomeScreenProps = {
     userProfile: UserProfile;
@@ -29,7 +28,6 @@ export type HomeScreenProps = {
 
 export function HomeScreen(props: HomeScreenProps) {
     const router = useRouter();
-    const { setChatData } = useChat();
     const { addMessageListener, removeMessageListener } = useSocket();
     const [likes, setLikes] = useState<InteractionModel[]>([]);
     const [matches, setMatches] = useState<InteractionModel[]>([]);
@@ -114,14 +112,10 @@ export function HomeScreen(props: HomeScreenProps) {
     };
 
     const openInteraction = async (interaction : InteractionModel) => {
-        const myId =  await userProfileService.getUserId();
-        setChatData({
-            myId: myId,
-            toUser: interaction.userProfile,
-            interactionId: interaction.interaction.id
+        router.push({
+            pathname: '/chatScreen',
+            params: { interactionId: interaction.interaction.id },
         });
-
-        router.push('/chatScreen');
     };
 
 
