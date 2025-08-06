@@ -51,6 +51,7 @@ export const userProfileService = {
     },
 
     validatePushTokenAsync: async (forceRefresh? : true): Promise<void> => {
+        console.log("Validating push token");
         let pushToken;
         let serverPushToken;
 
@@ -60,7 +61,8 @@ export const userProfileService = {
         const getExpoPushToken = async () => {
             if (!forceRefresh) {
                 pushToken = await AsyncStorage.getItem('expoPushToken');
-                if (pushToken) return;
+                console.log("Expo push token:", pushToken);
+                if (pushToken && pushToken !== '') return;
             }
             try{
                 pushToken = await userProfileService._generatePushToken();
@@ -84,9 +86,10 @@ export const userProfileService = {
             getServerPushToken()
         ]);
 
+        console.log("Expo push token outside:", pushToken);
+        console.log("Expo push token server:", serverPushToken);
         if(serverPushToken === pushToken) return;
         try {
-            console.log(token);
             await apiService.post(`/users/set-push-token`, JSON.stringify(pushToken), {token: token });
         }
         catch(error){
@@ -95,9 +98,13 @@ export const userProfileService = {
     },
 
     _generatePushToken: async (): Promise<string | undefined> => {
+        console.log("Generating push token");
         const { status } = await Notifications.requestPermissionsAsync();
+        console.log("Push token permission status:", status);
         if (status === 'granted') {
             const tokenResponse = await Notifications.getExpoPushTokenAsync();
+            console.log("Push token:", tokenResponse);
+            console.log("Push token (formatted):", tokenResponse.data.replace(/-/g, "").substring(0, 10) + "....")
             const pushToken = tokenResponse.data;
             await AsyncStorage.setItem('expoPushToken', pushToken);
             return pushToken;

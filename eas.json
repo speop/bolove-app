@@ -17,6 +17,14 @@
     "production": {
       "distribution": "store",
       "autoIncrement": true
+    },
+    "prodLocal": {
+      "distribution": "store",
+      "credentialsSource": "local",
+      "ios": {
+        "simulator": false
+      },
+      "autoIncrement": true
     }
   },
   "submit": {

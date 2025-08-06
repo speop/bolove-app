@@ -10,7 +10,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "cz.boapps.unilove",
+      "bundleIdentifier": "cz.boapps.unilove.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSUserNotificationUsageDescription": "Aplikace používá notifikace k informování o nových událostech.",

@@ -15,6 +15,7 @@ const menuItems = [
     { title: 'Upravit Profil', icon: 'user' , page: "/background/editProfileScreen" },
     { title: 'Hledat spojení', icon: 'search', page: '/background/searchScreen' },
     { title: 'Pravidla a podmínky', icon: 'file-text', page: "/background/eula" },
+    { title: 'Log', icon: 'file', page: "/loggerScreen" },
 ] as const;
 
 type DrawerMenuProps = {
@@ -120,7 +121,7 @@ export const DrawerMenu = ({ visible, onClose }: DrawerMenuProps) => {
                             style={{ marginRight: 8 }}
                         />
                     )}>
-                    UNITED seznamka na živo
+                    UNITED seznamka naživo
                 </Button>
             </Layout>
         </Animated.View>

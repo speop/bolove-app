@@ -7,7 +7,6 @@ import {ProfileComponent} from "@/components/profileComponent";
 import {UserProfile, UserProfileRegistrationRequest} from "@/models/userProfile";
 
 import {HomeScreen} from "@/app/background/homeScreen";
-import asyncStorage from "@react-native-async-storage/async-storage/src/AsyncStorage";
 
 export default function Index() {
 
@@ -18,7 +17,7 @@ export default function Index() {
 
     const fetchUserProfile = async () => {
         // just to make sure we have correctly set up expo notifications.
-
+        console.log("Validate user push token: - index");
         await  userProfileService.validatePushTokenAsync();
         const user = await userProfileService.getUserProfile();
         setUser(user);
