@@ -43,6 +43,7 @@ const ChatScreen = () => {
     const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false);
     const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
     const flatListRef = useRef<FlatList>(null);
+    const [sendButtonDisable, setSendButtonDisable] = useState(false);
     const router = useRouter();
 
     const insets = useSafeAreaInsets();
@@ -55,6 +56,7 @@ const ChatScreen = () => {
     // Sends a message and appends it to the chat
     const handleSend = async () => {
         if(!myId || !interactionId) return;
+        setSendButtonDisable(true);
 
         if (messageText.trim()) {
             const newMessage: MessageDto = {
@@ -69,6 +71,7 @@ const ChatScreen = () => {
             setMessages(prev => [...prev, newMessage]);
             setMessageText('');
         }
+        setSendButtonDisable(false);
     };
 
     const loadMessages =async () => {
@@ -135,7 +138,7 @@ const ChatScreen = () => {
 
     useEffect(() => {
         const handleMessage = async (data: WsNotificationPayload) => {
-            if(data.type === NotificationType.Message || data.notificationKey !== interactionId) return;
+            if(data.type !== NotificationType.Message || data.notificationKey !== interactionId) return;
             await loadMessages();
         };
         loadMessages().catch(console.error);
@@ -145,9 +148,6 @@ const ChatScreen = () => {
             removeMessageListener(handleMessage);
         };
     }, []);
-
-
-
 
     return (
         <KeyboardAvoidingView
@@ -219,7 +219,7 @@ const ChatScreen = () => {
                         multiline
                     />
                     <Button onPress={handleSend}>
-                        <Ionicons name="send" size={20} color="#fff" />
+                        <Ionicons name="send" size={20} color="#fff" disabled={sendButtonDisable} />
                     </Button>
                 </View>
             </SafeAreaView>
