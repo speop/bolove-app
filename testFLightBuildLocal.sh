@@ -2,6 +2,7 @@
 set -e
 
 NO_BUILD=false
+BUILD_DIR=".build"
 
 # Zpracování argumentů
 for arg in "$@"
@@ -17,21 +18,24 @@ if ! command -v terminal-notifier &> /dev/null; then
   brew install terminal-notifier
 fi
 
+# Create build dir if not exists
+mkdir -p "$BUILD_DIR"
+
 if [ "$NO_BUILD" = false ]; then
   # Start the build
   echo "🛠 Starting EAS build..."
-  eas build --platform ios --profile prodLocal --local
+  eas build --platform ios --profile prodLocal --local --output "$BUILD_DIR"
 else
   echo "⏩ Skipping build step (--no-build provided)"
 fi
 
-# Find the latest IPA
-echo "🔎 Searching for .ipa file..."
-IPA_PATH=$(find . -name "*.ipa" -print0 | xargs -0 ls -1t | head -n 1)
+# Find the latest IPA in the .build directory
+echo "🔎 Searching for .ipa file in $BUILD_DIR..."
+IPA_PATH=$(find "$BUILD_DIR" -name "*.ipa" -print0 | xargs -0 ls -1t | head -n 1)
 
 if [ -z "$IPA_PATH" ]; then
-  echo "❌ No IPA file found."
-  terminal-notifier -title "EAS Build" -message "Build failed: no .ipa found"
+  echo "❌ No IPA file found in $BUILD_DIR."
+  terminal-notifier -title "EAS Build" -message "Build failed: no .ipa found in $BUILD_DIR"
   exit 1
 fi
 
