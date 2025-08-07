@@ -48,6 +48,17 @@
       "env": {
         "APP_ENV": "dev"
       }
+    },
+    "devInstall": {
+      "distribution": "internal",
+      "developmentClient": true,
+      "credentialsSource": "local",
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "APP_ENV": "dev"
+      }
     }
   },
   "submit": {

@@ -7,24 +7,27 @@ import { ImageBackground, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {PushNotificationProvider} from "@/providers/pushNotification/pushNotificationProvider";
 import logger from '@/lib/logger';
+import {LocationProvider} from "@/providers/locationProvider/locationProvider";
 
 export default function RootLayout() {
     const insets = useSafeAreaInsets();
 
     return (
         <ApplicationProvider {...eva} theme={eva.dark}>
-            <SocketProvider>
-                <PushNotificationProvider>
-                    <ImageBackground
-                        source={require('@/assets/images/pozadi.png')}
-                        style={[styles.background, { paddingTop: insets.top }]}
-                        resizeMode="cover">
-                        <Layout style={styles.container}>
-                            <Slot />
-                        </Layout>
-                    </ImageBackground>
-                </PushNotificationProvider>
-            </SocketProvider>
+            <LocationProvider>
+                <SocketProvider>
+                    <PushNotificationProvider>
+                        <ImageBackground
+                            source={require('@/assets/images/pozadi.png')}
+                            style={[styles.background, { paddingTop: insets.top }]}
+                            resizeMode="cover">
+                            <Layout style={styles.container}>
+                                <Slot />
+                            </Layout>
+                        </ImageBackground>
+                    </PushNotificationProvider>
+                </SocketProvider>
+            </LocationProvider>
         </ApplicationProvider>
     );
 }

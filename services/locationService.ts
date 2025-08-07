@@ -1,21 +1,13 @@
-// geoService.ts
-import * as Location from 'expo-location';
-import Constants from 'expo-constants';
+import { useContext } from 'react';
+import { LocationContext } from '@/providers/locationProvider/locationContext';
 
 type Coords = {
     latitude: number;
     longitude: number;
 };
 
-const VSETIN_COORDS: Coords = {
-    latitude: 49.3389,
-    longitude: 17.9965,
-};
-const HAVIROV_COORDS: Coords = {
-    latitude: 49.7798,
-    longitude: 18.4369,
-};
-
+const VSETIN_COORDS: Coords = { latitude: 49.3389, longitude: 17.9965 };
+const HAVIROV_COORDS: Coords = { latitude: 49.7798, longitude: 18.4369 };
 const MAX_DISTANCE_METERS = 10000;
 
 function deg2rad(deg: number): number {
@@ -23,7 +15,7 @@ function deg2rad(deg: number): number {
 }
 
 function getDistanceInMeters(from: Coords, to: Coords): number {
-    const R = 6371000; // Earth radius in meters
+    const R = 6371000;
     const dLat = deg2rad(to.latitude - from.latitude);
     const dLon = deg2rad(to.longitude - from.longitude);
     const a =
@@ -36,32 +28,15 @@ function getDistanceInMeters(from: Coords, to: Coords): number {
     return R * c;
 }
 
-export const locationService = {
-    async requestPermissions(): Promise<boolean> {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        return status === 'granted';
-    },
+export const useIsInFestivalArea = (): boolean => {
+    const { coords } = useContext(LocationContext);
 
-    async isInFestivalArea(): Promise<boolean> {
-        const hasPermission = await this.requestPermissions();
-        if (!hasPermission) return false;
+    if (!coords) return false;
 
-        const location = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.High,
-        });
+    const FESTIVAL_COORDS = process.env.APP_ENV  === 'dev' ? HAVIROV_COORDS : VSETIN_COORDS;
 
-        const userCoords: Coords = {
-            latitude: location.coords.latitude,
-            longitude: location.coords.longitude,
-        };
+    const distance = getDistanceInMeters(coords, FESTIVAL_COORDS);
+    console.log(`distance: ${distance}, my coords: ${JSON.stringify(coords)}`);
 
-        const FESTIVAL_COORDS = Constants.expoConfig?.extra?.env === 'dev'
-            ? HAVIROV_COORDS // Vsetín
-            : VSETIN_COORDS;
-        const distance = getDistanceInMeters(userCoords, FESTIVAL_COORDS);
-        console.log(`distance: ${distance}, my coords: ${JSON.stringify(userCoords)}`);
-
-
-        return distance <= MAX_DISTANCE_METERS;
-    },
+    return distance <= MAX_DISTANCE_METERS;
 };

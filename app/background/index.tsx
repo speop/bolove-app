@@ -8,8 +8,8 @@ import {ProfileComponent} from "@/components/profileComponent";
 import {UserProfile, UserProfileRegistrationRequest} from "@/models/userProfile";
 
 import {HomeScreen} from "@/app/background/homeScreen";
-import {locationService} from "@/services/locationService";
 import {DevAsyncStorageClearButton} from "@/lib/clearer";
+import {useIsInFestivalArea} from "@/services/locationService";
 
 export default function Index() {
     const [user, setUser] = useState<UserProfile | null>(null);
@@ -17,7 +17,7 @@ export default function Index() {
     const [loading, setLoading] = useState(false);
     const [jwtToken, setJwtToken] = useState<string | null>(null);
     const [terminated, setTerminated] = useState(false);
-    const [isInFestivalArea, setIsInFestivalArea] = useState(false);
+    const isInFestivalArea =  useIsInFestivalArea();
 
     const fetchUserProfile = async () => {
         await userProfileService.validatePushTokenAsync();
@@ -46,14 +46,6 @@ export default function Index() {
             setLoading(false);
         };
 
-        (async () => {
-            try {
-                const allowedLocation = await locationService.isInFestivalArea();
-                setIsInFestivalArea(allowedLocation);
-            } catch (error) {
-                console.error('Chyba v useEffect:', error);
-            }
-        })();
         checkTimeBomb().catch(err => console.error(err));
 
     }, []);

@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {Button, Layout, Text} from '@ui-kitten/components';
-import {Alert, StyleSheet, TouchableOpacity, useWindowDimensions, View} from 'react-native';
+import {StyleSheet, TouchableOpacity, useWindowDimensions, View} from 'react-native';
 import {useRouter} from 'expo-router';
 import BackButton from "@/components/backButton";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
@@ -13,8 +13,7 @@ import {InteractionType} from "@/dto/interactionDto";
 import {interactionService} from "@/services/interactionService";
 import useProfileStore from "@/store/useProfileStore";
 import {profilePictureService} from "@/services/profilePictureService";
-import {profile} from "@expo/fingerprint/build/utils/Profile";
-import {locationService} from "@/services/locationService";
+import { useIsInFestivalArea } from '@/services/locationService';
 
 type Point = { x: number; y: number };
 
@@ -31,7 +30,7 @@ export default function SearchScreen() {
     const [loading, setLoading] = useState(false);
     const [loaderOpacity, setLoaderOpacity] = useState<number>(0.4);
     const [searchNextButtonVisible, setSearchNextButtonVisible] = useState(false);
-    const [isInFestivalArea, setIsInFestivalArea] = useState(false);
+    const  isInFestivalArea = useIsInFestivalArea();
 
     // Use zustand store to access and update external data
     const discoveredProfiles = useProfileStore(state => state.profiles);
@@ -135,9 +134,7 @@ export default function SearchScreen() {
 
     const discoverUserAsync = async () => {
         setLoading(true);
-        const allowedLocation = await locationService.isInFestivalArea();
-        setIsInFestivalArea(allowedLocation);
-        if(!allowedLocation) {
+        if(!isInFestivalArea) {
             setLoading(false);
             return;
         }
@@ -183,13 +180,6 @@ export default function SearchScreen() {
             if (discoveredProfiles?.length < 1) await discoverUserAsync().catch(console.error);
             else {
                 setLoading(true);
-                try {
-                    const allowedLocation = await locationService.isInFestivalArea();
-                    setIsInFestivalArea(allowedLocation);
-                } catch (error) {
-                    console.error("Location check failed:", error);
-                    setIsInFestivalArea(false);
-                }
                 setSearchNextButtonVisible(true);
                 setLoading(false);
             }
