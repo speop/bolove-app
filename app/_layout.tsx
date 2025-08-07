@@ -6,6 +6,7 @@ import { SocketProvider } from '@/services/socketService';
 import { ImageBackground, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {PushNotificationProvider} from "@/providers/pushNotification/pushNotificationProvider";
+import logger from '@/lib/logger';
 
 export default function RootLayout() {
     const insets = useSafeAreaInsets();

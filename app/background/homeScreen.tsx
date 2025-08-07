@@ -60,7 +60,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 success = false;
         }
 
-        setLikes(await interactionService.getLikes());
+        await loadData();
         setSelectedLike(null);
         setSelectedLikeProfilePic(undefined);
 
@@ -168,7 +168,10 @@ export function HomeScreen(props: HomeScreenProps) {
                     console.error('Failed to refresh latest messages:', e);
                 }
             }
-            else await loadData();
+            else {
+                console.log("Token notification, reloading data");
+                await loadData();
+            }
         };
         addMessageListener(handleNotification);
 

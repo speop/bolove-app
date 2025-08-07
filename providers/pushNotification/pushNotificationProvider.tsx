@@ -26,6 +26,7 @@ export const PushNotificationProvider = ({ children }: { children: React.ReactNo
         try {
             const id = response?.notification?.request?.identifier;
             const type = response?.notification?.request?.content?.data?.type as NotificationType;
+            const notificationKey = response?.notification?.request?.content?.data?.notificationKey as string;
             const payload = response?.notification?.request?.content?.data?.payload;
 
             log(`📨 [${source}] Received notification ID: ${id}`);
@@ -48,12 +49,15 @@ export const PushNotificationProvider = ({ children }: { children: React.ReactNo
             switch (type) {
                 case NotificationType.Message:
                     log('➡️ Navigating to /chatScreen');
-                    router.push('/chatScreen');
+                    router.push({
+                        pathname: '/chatScreen',
+                        params: { interactionId: notificationKey },
+                    });
                     break;
                 case NotificationType.Match:
                 case NotificationType.Like:
                     log('➡️ Navigating to /background/homeScreen');
-                    router.push('/background/homeScreen');
+                    router.push('/background');
                     break;
                 default:
                     log('🚧 Unknown notification type:', type);

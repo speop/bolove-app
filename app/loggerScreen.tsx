@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Button, View } from 'react-native';
 import { Layout, Text, useTheme } from '@ui-kitten/components';
-import { getLogs, clearLogs } from '@/lib/logger';
+import logger from '@/lib/logger';
 import BackButton from '@/components/backButton';
 import { useRouter } from 'expo-router';
 
@@ -11,7 +11,7 @@ export default function LoggerScreen() {
   const router = useRouter();
 
   const loadLogs = async () => {
-    const storedLogs = await getLogs();
+    const storedLogs = await logger.getLogs();
     setLogs(storedLogs);
   };
 
@@ -22,7 +22,7 @@ export default function LoggerScreen() {
   }, []);
 
   const handleClear = async () => {
-    await clearLogs();
+    await logger.clearLogs()
     setLogs([]);
   };
 
