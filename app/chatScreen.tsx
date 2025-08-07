@@ -153,7 +153,7 @@ const ChatScreen = () => {
         >
             {/* Header row */}
             <View style={styles.header}>
-                <BackButton onPress={() => router.back()} />
+                <BackButton onPress={() => router.replace("/background")} />
                 <Text style={styles.title}>{chatPartner?.nick}</Text>
                 <View style={styles.rightIcons}>
                     <TouchableOpacity onPress={() => setIsBlockModalOpen(true)}>

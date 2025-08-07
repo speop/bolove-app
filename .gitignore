@@ -40,3 +40,5 @@ app-example
 ios/
 android/
 **/api_key.json
+**/credentials.json
+

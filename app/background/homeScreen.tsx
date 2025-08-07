@@ -2,7 +2,7 @@ import {UserProfile} from "@/models/userProfile";
 import {Button, Layout, ListItem, Text} from "@ui-kitten/components";
 import {Alert, FlatList, RefreshControl, ScrollView, StyleSheet, TouchableOpacity} from "react-native"
 import {useRouter} from "expo-router";
-import React, {useEffect, useState} from "react";
+import React, {useEffect, useRef, useState} from "react";
 import {interactionService} from "@/services/interactionService";
 import {InteractionModel} from "@/models/interactionModel";
 import {SafeImage} from "@/components/safeImage";
@@ -11,13 +11,11 @@ import {Ionicons} from '@expo/vector-icons';
 import RatingModal from "@/app/ratingModal";
 import {messageService} from "@/services/messageService";
 import {MessageDto} from "@/dto/messageDto";
-import {userProfileService} from "@/services/userProfileService";
 import {ProfilePictureModel} from "@/models/profilePictureModel";
 import {profilePictureService} from "@/services/profilePictureService";
 import {HeaderBar} from "@/components/headerBars";
 import {NotificationType, WsNotificationPayload} from "@/dto/socketDto";
 import {useSocket} from "@/services/socketService";
-import * as Notifications from "expo-notifications";
 import FullscreenImageModal from "@/components/fullScreenImageModal";
 import {usePushNotification} from "@/providers/pushNotification/pushNotificationContext";
 
@@ -118,7 +116,6 @@ export function HomeScreen(props: HomeScreenProps) {
         });
     };
 
-
     const renderItem = ({ item}: { item: InteractionModel; index: number }) => {
         const latestMessage = latestMessages?.find(
             (m) =>
@@ -150,6 +147,12 @@ export function HomeScreen(props: HomeScreenProps) {
         )
     }
 
+    //for WS to work correctly
+    const matchesRef = useRef(matches);
+    useEffect(() => {
+        matchesRef.current = matches;
+    }, [matches]);
+
     useEffect(() => {
         loadData().catch(e => console.error("Home screen error loading data", e));
     }, [props.userProfile]);
@@ -159,11 +162,12 @@ export function HomeScreen(props: HomeScreenProps) {
             if(data.type === NotificationType.Message) {
                 console.log('💬 WS Message received, refreshing latest messages...');
                 try {
-                    const interactionIds = matches.map(m => m.interaction.id);
+                    const interactionIds = matchesRef.current.map(m => m.interaction.id);
+                    console.log(interactionIds);
                     if (interactionIds.length === 0) return;
 
                     const latest = await messageService.getLatestMessagesByInteractionIds(interactionIds);
-                    setLatestMessages(latest);
+                    if(latest)setLatestMessages([...latest]);
                 } catch (e) {
                     console.error('Failed to refresh latest messages:', e);
                 }
