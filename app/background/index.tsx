@@ -3,15 +3,17 @@ import {useEffect, useState} from "react";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import HeartLoader from "@/components/loader";
 import {userProfileService} from "@/services/userProfileService";
-import {Layout, Text} from "@ui-kitten/components";
+import {Button, Layout, Text} from "@ui-kitten/components";
 import {ProfileComponent} from "@/components/profileComponent";
 import {UserProfile, UserProfileRegistrationRequest} from "@/models/userProfile";
 
 import {HomeScreen} from "@/app/background/homeScreen";
 import {locationService} from "@/services/locationService";
+import {DevAsyncStorageClearButton} from "@/lib/clearer";
 
 export default function Index() {
     const [user, setUser] = useState<UserProfile | null>(null);
+    const [userIsBlocked, setUserIsBlocked] = useState(false);
     const [loading, setLoading] = useState(false);
     const [jwtToken, setJwtToken] = useState<string | null>(null);
     const [terminated, setTerminated] = useState(false);
@@ -19,7 +21,7 @@ export default function Index() {
 
     const fetchUserProfile = async () => {
         await userProfileService.validatePushTokenAsync();
-        const user = await userProfileService.getUserProfile();
+        const user = await userProfileService.getUserProfile(null, () => setUserIsBlocked(true));
         setUser(user);
     }
 
@@ -97,14 +99,29 @@ export default function Index() {
                         </View>
                     </Layout>
                 )}
-                {user && (
+                {user && !userIsBlocked && (
                     <HomeScreen userProfile={user} setLoading={setLoading} />
+                )}
+                {!loading && userIsBlocked &&(
+                    <Layout style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+                        <Text category="h5" status="danger" style={{ textAlign: 'center', marginBottom: 16 }}>
+                            Účet byl zablokován 🚫
+                        </Text>
+                        <Text appearance="hint" style={{ textAlign: 'center' }}>
+                            Tato aplikace pro vás momentálně není dostupná.{"\n"}
+                            Pokud se jedná o omyl, kontaktujte podporu.
+                        </Text>
+                        <DevAsyncStorageClearButton/>
+                    </Layout>
                 )}
                 {loading && (
                     <View style={styles.overlay}>
                         <HeartLoader />
                     </View>
                 )}
+                {!loading && !user && !userIsBlocked  &&(
+                    <DevAsyncStorageClearButton/>
+                 )}
             </Layout>
         </View>
     );

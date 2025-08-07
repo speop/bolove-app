@@ -9,13 +9,14 @@ import {userProfileService} from "@/services/userProfileService";
 import {useRouter} from "expo-router";
 
 const screenWidth = Dimensions.get('window').width;
+const logItem = { title: 'Log', icon: 'file', page: '/loggerScreen' } as const;
 
 const menuItems = [
     { title: 'Domů', icon: 'home' , page: "/background" },
     { title: 'Upravit Profil', icon: 'user' , page: "/background/editProfileScreen" },
     { title: 'Hledat spojení', icon: 'search', page: '/background/searchScreen' },
     { title: 'Pravidla a podmínky', icon: 'file-text', page: "/background/eula" },
-    { title: 'Log', icon: 'file', page: "/loggerScreen" },
+    ...(process.env.APP_ENV === 'dev' ? [logItem] : []),
 ] as const;
 
 type DrawerMenuProps = {

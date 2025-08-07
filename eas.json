@@ -9,14 +9,23 @@
       "distribution": "internal",
       "ios": {
         "simulator": true
+      },
+      "env": {
+        "APP_ENV": "dev"
       }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "APP_ENV": "preview"
+      }
     },
     "production": {
       "distribution": "store",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "APP_ENV": "prod"
+      }
     },
     "prodLocal": {
       "distribution": "store",
@@ -24,7 +33,21 @@
       "ios": {
         "simulator": false
       },
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "APP_ENV": "prod"
+      }
+    },
+    "devBuildLocal": {
+      "distribution": "store",
+      "credentialsSource": "local",
+      "ios": {
+        "simulator": false
+      },
+      "autoIncrement": true,
+      "env": {
+        "APP_ENV": "dev"
+      }
     }
   },
   "submit": {

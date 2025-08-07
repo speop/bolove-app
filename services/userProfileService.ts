@@ -139,7 +139,7 @@ export const userProfileService = {
 
     },
 
-    getUserProfile: async (id: string | null = null):  Promise<UserProfile | null>  => {
+    getUserProfile: async (id: string | null = null, onBlocked?: () => void):  Promise<UserProfile | null>  => {
         const token = await userProfileService.getTokenAsync()
         if (!token) return null;
 
@@ -149,6 +149,9 @@ export const userProfileService = {
         try {
             return await apiService.get<UserProfile>(`/users/${userId}`, {token: token});
         } catch (e) {
+            const error = apiService.parseHttpError(e);
+            error?.status === 430 && onBlocked?.();
+
             console.error('User profile load error:', e);
         }
 

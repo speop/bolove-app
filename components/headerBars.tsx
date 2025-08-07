@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Layout, Button } from '@ui-kitten/components';
 import {Feather, FontAwesome5} from '@expo/vector-icons';
 import {DrawerMenu} from "@/components/menu";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import {useRouter} from "expo-router";
+import {DevAsyncStorageClearButton} from "@/lib/clearer";
 
 export const HeaderBar = () => {
     const [drawerVisible, setDrawerVisible] = useState(false);
@@ -17,18 +17,7 @@ export const HeaderBar = () => {
                     accessoryLeft={(props) => <Feather name="menu" size={24} color={(props?.style as any)?.color ?? '#fff'} />}
                     onPress={() => setDrawerVisible(true)}
                 />
-                <Button
-                    size="small"
-                    status="danger"
-                    appearance="outline"
-                    onPress={async () => {
-                        await AsyncStorage.clear();
-                        router.replace('/');
-                    }}
-                    style={{ alignSelf: 'flex-start', marginTop: 10 }}
-                >
-                    Vymazat AsyncStorage
-                </Button>
+               <DevAsyncStorageClearButton/>
                 <Button
                     appearance="ghost"
                     accessoryRight={(props) => <FontAwesome5 name="user-edit" size={20} color={(props?.style as any)?.color ?? '#fff'}/>}

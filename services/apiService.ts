@@ -10,6 +10,14 @@ export const API_BASE_URL = "//127.0.0.1:5173";
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
+export interface HttpErrorInfo {
+    status: number;
+    body: any;
+    message: string;
+    raw: unknown;
+}
+
+
 interface RequestOptions {
     token?: string; // JWT token
 }
@@ -71,4 +79,32 @@ export const apiService = {
 
     delete: <T>(endpoint: string, options?: RequestOptions) =>
         request<T>('DELETE', endpoint, undefined, options),
+
+    parseHttpError: (error: unknown): HttpErrorInfo | null => {
+            if (!error || typeof error !== 'object') return null;
+
+            const e = error as any;
+            if (typeof e.message !== 'string') return null;
+
+            const match = e.message.match(/^HTTP (\d{3}) - (.+)$/);
+            if (!match) return null;
+
+            let body;
+
+            const bodyText = match[2];
+            try {
+                body = JSON.parse(bodyText);
+            } catch {
+                body = bodyText;
+            }
+
+            return {
+                message: e.message,
+                raw: error,
+                status: parseInt(match[1], 10),
+                body: body
+            };
+        ;
+    }
+
 };

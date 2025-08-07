@@ -1,6 +1,6 @@
 import {UserProfile} from "@/models/userProfile";
 import {Button, Layout, ListItem, Text} from "@ui-kitten/components";
-import {Alert, FlatList, RefreshControl, ScrollView, StyleSheet, TouchableOpacity} from "react-native"
+import {Alert, FlatList, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, TouchableWithoutFeedback} from "react-native"
 import {useRouter} from "expo-router";
 import React, {useEffect, useRef, useState} from "react";
 import {interactionService} from "@/services/interactionService";
@@ -37,7 +37,6 @@ export function HomeScreen(props: HomeScreenProps) {
     const [profilePicture, setProfilePicture] = useState<string | undefined>(undefined);
     const [profilePictureModels, setProfilePictures] = useState<ProfilePictureModel[]>([]);
     const [isImageFullscreen, setIsImageFullscreen] = useState(false);
-
 
     const interactAsync = async (interaction: InteractionType) => {
         setModalVisible(false);
@@ -114,6 +113,27 @@ export function HomeScreen(props: HomeScreenProps) {
             pathname: '/chatScreen',
             params: { interactionId: interaction.interaction.id },
         });
+    };
+
+    const tapCountRef = useRef(0);
+    const lastTapTimeRef = useRef(Date.now());
+
+    const handleSecretTap = () => {
+        const now = Date.now();
+        const timeSinceLastTap = now - lastTapTimeRef.current;
+
+        if (timeSinceLastTap < 200) {
+            tapCountRef.current += 1;
+        } else {
+            tapCountRef.current = 1;
+        }
+
+        lastTapTimeRef.current = now;
+
+        if (tapCountRef.current >= 7) {
+            tapCountRef.current = 0;
+            router.push('/loggerScreen');
+        }
     };
 
     const renderItem = ({ item}: { item: InteractionModel; index: number }) => {
@@ -198,79 +218,81 @@ export function HomeScreen(props: HomeScreenProps) {
     }, []);
 
     return (
-        <Layout style={{flex: 1, width: '100%', backgroundColor: "transparent"}}>
-            <HeaderBar />
-            <ScrollView
-                contentContainerStyle={{flexGrow: 1}}
-                style={{padding: 16}}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
-                <Layout style={{marginVertical: 10, display: "flex", alignItems: "center", backgroundColor: "transparent"}}>
-                    <TouchableOpacity onPress={() => setIsImageFullscreen(true)}>
-                        <SafeImage
-                            base64={profilePicture}
-                            size={150}/>
-                    </TouchableOpacity>
-                    <Text category="h3" style={{marginTop: 20}}>{props.userProfile.nick}</Text>
-                    <Text category="label">{props.userProfile.bio}</Text>
-                    <Button
-                        style={styles.searchButton}
-                        accessoryLeft={() => (
-                            <Ionicons name="search" size={20} color="white"/>
-                        )}
-                        onPress={() => router.replace('/background/searchScreen')}>
-                        Hledat spojení
-                    </Button>
+        <TouchableWithoutFeedback onPress={handleSecretTap}>
+            <Layout style={{flex: 1, width: '100%', backgroundColor: "transparent"}}>
+                <HeaderBar />
+                <ScrollView
+                    contentContainerStyle={{flexGrow: 1}}
+                    style={{padding: 16}}
+                    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
+                    <Layout style={{marginVertical: 10, display: "flex", alignItems: "center", backgroundColor: "transparent"}}>
+                        <TouchableOpacity onPress={() => setIsImageFullscreen(true)}>
+                            <SafeImage
+                                base64={profilePicture}
+                                size={150}/>
+                        </TouchableOpacity>
+                        <Text category="h3" style={{marginTop: 20}}>{props.userProfile.nick}</Text>
+                        <Text category="label">{props.userProfile.bio}</Text>
+                        <Button
+                            style={styles.searchButton}
+                            accessoryLeft={() => (
+                                <Ionicons name="search" size={20} color="white"/>
+                            )}
+                            onPress={() => router.replace('/background/searchScreen')}>
+                            Hledat spojení
+                        </Button>
 
-                </Layout>
-                <Layout style={{marginVertical: 10, display: "flex", backgroundColor: "transparent"}}>
-                    <Text category="label" appearance="hint">Žádosti</Text>
-                    {likes.length > 0 ? (
-                        <Layout style={{display: "flex", flexDirection: "row", flexWrap: "wrap",  backgroundColor: "transparent"}}>
-                            {likes.map((item) =>{
-                                const pp = profilePictureModels.find(f => f.userId === item.userProfile.id)?.base64Data;
-                                return (
-                                <TouchableOpacity key={item.interaction.id} style={{margin: 5}} onPress={() => {
-                                    setSelectedLike(item);
-                                    setSelectedLikeProfilePic(pp)
-                                    setModalVisible(true);
-                                }}>
-                                    <Layout style={{alignItems: 'center', width: 60, backgroundColor: "transparent"}}>
-                                        <SafeImage base64={pp} size={40}/>
-                                        <Text category="s2" style={{marginTop: 4, textAlign: 'center', fontSize: 10}}>
-                                            {item.userProfile.nick}
-                                        </Text>
-                                    </Layout>
-                                </TouchableOpacity>
-                            )})}
-                        </Layout>
-                    ) : (
-                        <Text category="s2" style={{margin: 10, fontStyle: "italic", color: "#888"}}>
-                            Žádné žádosti zatím, ale to se brzy změní! ✨
-                        </Text>
-                    )}
-                </Layout>
-                <Layout style={{flex: 1, marginVertical: 10, display: "flex",  backgroundColor: "transparent"}}>
-                    <Text category="label" appearance="hint">Spojení</Text>
-                    <FlatList
-                        style={{ backgroundColor: "transparent"}}
-                        scrollEnabled={false}
-                        data={matches}
-                        renderItem={renderItem}
-                    />
-                </Layout>
-            </ScrollView>
-            <RatingModal opened={modalVisible}
-                         userProfile={selectedLike?.userProfile}
-                         userProfilePhoto={selectedLikeProfilePic}
-                         invokeClose={() => setModalVisible(false)}
-                         invokeDislikeAsync={() => interactAsync(InteractionType.Block)}
-                         invokeLikeAsync={() => interactAsync(InteractionType.Match)}/>
-            <FullscreenImageModal
-                visible={isImageFullscreen}
-                onClose={() => setIsImageFullscreen(false)}
-                base64={profilePicture}
-            />
-        </Layout>
+                    </Layout>
+                    <Layout style={{marginVertical: 10, display: "flex", backgroundColor: "transparent"}}>
+                        <Text category="label" appearance="hint">Žádosti</Text>
+                        {likes.length > 0 ? (
+                            <Layout style={{display: "flex", flexDirection: "row", flexWrap: "wrap",  backgroundColor: "transparent"}}>
+                                {likes.map((item) =>{
+                                    const pp = profilePictureModels.find(f => f.userId === item.userProfile.id)?.base64Data;
+                                    return (
+                                    <TouchableOpacity key={item.interaction.id} style={{margin: 5}} onPress={() => {
+                                        setSelectedLike(item);
+                                        setSelectedLikeProfilePic(pp)
+                                        setModalVisible(true);
+                                    }}>
+                                        <Layout style={{alignItems: 'center', width: 60, backgroundColor: "transparent"}}>
+                                            <SafeImage base64={pp} size={40}/>
+                                            <Text category="s2" style={{marginTop: 4, textAlign: 'center', fontSize: 10}}>
+                                                {item.userProfile.nick}
+                                            </Text>
+                                        </Layout>
+                                    </TouchableOpacity>
+                                )})}
+                            </Layout>
+                        ) : (
+                            <Text category="s2" style={{margin: 10, fontStyle: "italic", color: "#888"}}>
+                                Žádné žádosti zatím, ale to se brzy změní! ✨
+                            </Text>
+                        )}
+                    </Layout>
+                    <Layout style={{flex: 1, marginVertical: 10, display: "flex",  backgroundColor: "transparent"}}>
+                        <Text category="label" appearance="hint">Spojení</Text>
+                        <FlatList
+                            style={{ backgroundColor: "transparent"}}
+                            scrollEnabled={false}
+                            data={matches}
+                            renderItem={renderItem}
+                        />
+                    </Layout>
+                </ScrollView>
+                <RatingModal opened={modalVisible}
+                             userProfile={selectedLike?.userProfile}
+                             userProfilePhoto={selectedLikeProfilePic}
+                             invokeClose={() => setModalVisible(false)}
+                             invokeDislikeAsync={() => interactAsync(InteractionType.Block)}
+                             invokeLikeAsync={() => interactAsync(InteractionType.Match)}/>
+                <FullscreenImageModal
+                    visible={isImageFullscreen}
+                    onClose={() => setIsImageFullscreen(false)}
+                    base64={profilePicture}
+                />
+            </Layout>
+        </TouchableWithoutFeedback>
     )
 }
 
