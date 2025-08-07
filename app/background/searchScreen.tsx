@@ -14,6 +14,7 @@ import {interactionService} from "@/services/interactionService";
 import useProfileStore from "@/store/useProfileStore";
 import {profilePictureService} from "@/services/profilePictureService";
 import {profile} from "@expo/fingerprint/build/utils/Profile";
+import {locationService} from "@/services/locationService";
 
 type Point = { x: number; y: number };
 
@@ -30,6 +31,7 @@ export default function SearchScreen() {
     const [loading, setLoading] = useState(false);
     const [loaderOpacity, setLoaderOpacity] = useState<number>(0.4);
     const [searchNextButtonVisible, setSearchNextButtonVisible] = useState(false);
+    const [isInFestivalArea, setIsInFestivalArea] = useState(false);
 
     // Use zustand store to access and update external data
     const discoveredProfiles = useProfileStore(state => state.profiles);
@@ -133,6 +135,13 @@ export default function SearchScreen() {
 
     const discoverUserAsync = async () => {
         setLoading(true);
+        const allowedLocation = await locationService.isInFestivalArea();
+        setIsInFestivalArea(allowedLocation);
+        if(!allowedLocation) {
+            setLoading(false);
+            return;
+        }
+
         resetDiscoveredProfilesSet();
         setSearchNextButtonVisible(false);
         const users = await userProfileService.discoverUserAsync();
@@ -170,9 +179,25 @@ export default function SearchScreen() {
         [discoveredProfiles]);
 
     useEffect(() => {
-        if(discoveredProfiles?.length < 1) discoverUserAsync().catch(console.error);
-        else setSearchNextButtonVisible(true);
+        const handleInitialLoad = async () => {
+            if (discoveredProfiles?.length < 1) await discoverUserAsync().catch(console.error);
+            else {
+                setLoading(true);
+                try {
+                    const allowedLocation = await locationService.isInFestivalArea();
+                    setIsInFestivalArea(allowedLocation);
+                } catch (error) {
+                    console.error("Location check failed:", error);
+                    setIsInFestivalArea(false);
+                }
+                setSearchNextButtonVisible(true);
+                setLoading(false);
+            }
+        };
+
+        handleInitialLoad().catch(console.error)
     }, []);
+
 
     useEffect(() => {
         setLoaderOpacity(loading ? 1 : 0.4);
@@ -189,7 +214,18 @@ export default function SearchScreen() {
                         <HeartLoader play={loading} />
                     </View>
                     {/* Show this message if discoveredProfiles is empty */}
-                    {discoveredProfiles?.length === 0 && !loading? (
+                    {!isInFestivalArea  && !loading? (
+                        <Layout style={styles.noProfilesContainer}>
+                            <Text status="danger" category="h6">
+                                🧭 Hups!{"\n\n"}
+                                Tahle aplikace funguje jen ve festivalové zóně UNITED ve Vsetíně.{"\n\n"}
+                            </Text>
+                            <Text>
+                                Pokud tam právě nejsi, budeme na tebe čekat! 🎉{"\n"}
+                                Přijď a zažij objevování naživo 💫
+                            </Text>
+                        </Layout>
+                    ) : discoveredProfiles?.length === 0 && !loading ? (
                         <Layout style={styles.noProfilesContainer}>
                             <Text style={styles.noProfilesText}>Nikoho jsme nenalezli, zkus to později! 😕</Text>
                         </Layout>
@@ -201,13 +237,16 @@ export default function SearchScreen() {
                                     key={profile.id}
                                     style={[styles.imageWrapper, { left: pos.x, top: pos.y, zIndex: 100 }]}>
                                     <TouchableOpacity onPress={() => {
-                                            setSelectedDiscover(profile);
-                                            setModalVisible(true);}}>
+                                        setSelectedDiscover(profile);
+                                        setModalVisible(true);
+                                    }}>
                                         <SafeImage base64={profile.photo} size={60} />
                                     </TouchableOpacity>
                                 </View>
                             );
-                        }))}
+                        })
+                    )}
+
                 </View>
                 <Layout style={styles.footer}>
                     {searchNextButtonVisible && (

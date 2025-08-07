@@ -13,9 +13,9 @@
       "bundleIdentifier": "cz.boapps.unilove.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "UIBackgroundModes": ["remote-notification"],
         "NSUserNotificationUsageDescription": "Aplikace používá notifikace k informování o nových událostech.",
-        "NSPhotoLibraryUsageDescription": "Tato aplikace potřebuje přístup k vašim fotografiím, aby je mohla nahrávat a zobrazovat v aplikaci."
+        "NSPhotoLibraryUsageDescription": "Tato aplikace potřebuje přístup k vašim fotografiím, aby je mohla nahrávat a zobrazovat v aplikaci.",
+        "NSLocationWhenInUseUsageDescription": "Tato aplikace potřebuje přístup k vaší poloze pro ověření účasti na festivalu."
       }
     },
     "android": {
@@ -27,6 +27,8 @@
       "edgeToEdgeEnabled": true,
       "permissions": [
         "READ_EXTERNAL_STORAGE",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
         "POST_NOTIFICATIONS"
       ]
     },
@@ -47,12 +49,14 @@
           "backgroundColor": "#ffffff"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-location"
     ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
+      "env": "dev",
       "router": {},
       "eas": {
         "projectId": "51afbad4-8f15-48c4-8f92-1797af28a864"

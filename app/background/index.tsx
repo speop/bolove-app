@@ -8,12 +8,14 @@ import {ProfileComponent} from "@/components/profileComponent";
 import {UserProfile, UserProfileRegistrationRequest} from "@/models/userProfile";
 
 import {HomeScreen} from "@/app/background/homeScreen";
+import {locationService} from "@/services/locationService";
 
 export default function Index() {
     const [user, setUser] = useState<UserProfile | null>(null);
     const [loading, setLoading] = useState(false);
     const [jwtToken, setJwtToken] = useState<string | null>(null);
     const [terminated, setTerminated] = useState(false);
+    const [isInFestivalArea, setIsInFestivalArea] = useState(false);
 
     const fetchUserProfile = async () => {
         await userProfileService.validatePushTokenAsync();
@@ -42,7 +44,16 @@ export default function Index() {
             setLoading(false);
         };
 
+        (async () => {
+            try {
+                const allowedLocation = await locationService.isInFestivalArea();
+                setIsInFestivalArea(allowedLocation);
+            } catch (error) {
+                console.error('Chyba v useEffect:', error);
+            }
+        })();
         checkTimeBomb().catch(err => console.error(err));
+
     }, []);
 
     const registerUser = async (userProfile: UserProfileRegistrationRequest) => {
@@ -66,7 +77,7 @@ export default function Index() {
     return (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "transparent" }}>
             <Layout style={{ flex: 1, width: '100%', backgroundColor: "transparent" }}>
-                {jwtToken === null && (
+                {jwtToken === null && isInFestivalArea && (
                     <Layout style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: "transparent" }}>
                         <Text category="h4" style={{ fontWeight: 'bold', textAlign: 'center', marginBottom: 10, marginTop: 100 }}>
                             Přidej se k <Text style={styles.uniloveText}>UNILOVE</Text>
@@ -75,6 +86,15 @@ export default function Index() {
                             a najdi lásku nebo přátele!
                         </Text>
                         <ProfileComponent action="Registrovat" onAction={registerUser} />
+                    </Layout>
+                )}
+                {jwtToken === null &&  !isInFestivalArea && (
+                    <Layout style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: "transparent" }}>
+                        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                            <Text style={{ fontSize: 16, padding: 20, textAlign: 'center' }}>
+                                Tato aplikace je dostupná pouze účastníkům festivalu UNITED ve Vsetíně.
+                            </Text>
+                        </View>
                     </Layout>
                 )}
                 {user && (
