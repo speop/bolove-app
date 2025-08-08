@@ -7,8 +7,12 @@ export type Coords = {
 
 export type LocationContextType = {
     coords: Coords | null;
+    freshCoords: Coords | null;
+    updateLocation: () => Promise<void>;
 };
 
 export const LocationContext = createContext<LocationContextType>({
     coords: null,
+    freshCoords: null,
+    updateLocation: () => Promise.resolve(),
 });

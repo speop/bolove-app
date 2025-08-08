@@ -3,16 +3,21 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 type LogLevel = 'log' | 'warn' | 'error' | 'info';
 
 const STORAGE_KEY = 'app_logs';
+export const LOGGING_FLAG_KEY = 'useExcessiveLogging';
 const FLUSH_INTERVAL_MS = 2000;
+
+
+const ENV_APP_ENV = process.env.APP_ENV;
 
 class Logger {
     private logQueue: string[] = [];
     private isFlushing = false;
     private isInitialized = false;
+    private shouldLog = false;
 
     constructor() {
-        this.overrideConsole(); // synchronní override
-        void this.initialize(); // async init logQueue
+        this.overrideConsole();
+        void this.initialize();
         setInterval(() => this.flush(), FLUSH_INTERVAL_MS);
     }
 
@@ -23,21 +28,32 @@ class Logger {
             console[level] = (...args: unknown[]) => {
                 const message = `[${level.toUpperCase()}] ${this.serializeArgs(args)}`;
                 original(...args);
-                this.logQueue.push(message);
+
+                if (this.shouldLog) {
+                    this.logQueue.push(message);
+                }
             };
         });
     }
 
     private async initialize() {
         if (this.isInitialized) return;
+
         try {
             const stored = await AsyncStorage.getItem(STORAGE_KEY);
             if (stored) {
                 this.logQueue = stored.split('\n');
             }
+
+            const flag = await AsyncStorage.getItem(LOGGING_FLAG_KEY);
+            const excessiveLoggingEnabled = flag === 'true';
+
+            // Použijeme ENV_APP_ENV místo přímého process.env
+            this.shouldLog = ENV_APP_ENV === 'dev' || excessiveLoggingEnabled;
         } catch (err) {
             console.error('[Logger Init Error]', err);
         }
+
         this.isInitialized = true;
     }
 
@@ -53,7 +69,7 @@ class Logger {
     }
 
     private async flush() {
-        if (this.isFlushing) return;
+        if (this.isFlushing || !this.shouldLog) return;
         this.isFlushing = true;
 
         try {

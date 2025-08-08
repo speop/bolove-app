@@ -78,7 +78,7 @@ export const DrawerMenu = ({ visible, onClose }: DrawerMenuProps) => {
     return (
         <Animated.View style={[styles.container, { backgroundColor, transform: [{ translateX }] }]}>
             <Layout style={[styles.content, { backgroundColor }]}>
-                <BackButton onPress={onClose}/>
+                <BackButton onPress={onClose} style={{alignSelf: "flex-start"}}/>
                 <Text category="label" appearance="hint" style={{width: "100%", marginBottom: 20}}>Nabídka </Text>
                 <SafeImage size={100} base64={profilePic} />
                 <Button

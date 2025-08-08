@@ -9,6 +9,7 @@ const MAX_CACHE_AGE_MS = 5 * 60 * 1000;
 
 export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [coords, setCoords] = useState<Coords | null>(null);
+    const [freshCoords, setFreshCoords] = useState<Coords | null>(null);
 
     const getLastValidLocation = async (): Promise<Coords | null> => {
         const raw = await AsyncStorage.getItem(CACHE_KEY);
@@ -27,13 +28,22 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return null;
     };
 
+    const simulateDelay = (ms: number) =>
+        new Promise(resolve => setTimeout(resolve, ms));
+
     const getLiveLocationWithTimeout = async (timeoutMs: number): Promise<Coords | null> => {
-        const locationPromise = Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Low,
-        }).then(loc => ({
-            latitude: loc.coords.latitude,
-            longitude: loc.coords.longitude,
-        }));
+        const locationPromise = (async () => {
+            // 🕒 simulace dlouhého volání GPS
+            await simulateDelay(7000);
+
+            const loc = await Location.getCurrentPositionAsync({
+                accuracy: Location.Accuracy.Low,
+            });
+            return {
+                latitude: loc.coords.latitude,
+                longitude: loc.coords.longitude,
+            };
+        })();
 
         const timeoutPromise = new Promise<null>(resolve =>
             setTimeout(() => resolve(null), timeoutMs)
@@ -44,6 +54,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     const updateLocation = async () => {
         try {
+            console.log("updating location");
             const { status } = await Location.requestForegroundPermissionsAsync();
             if (status !== 'granted') return;
 
@@ -61,7 +72,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                     quickCoords = await getLastValidLocation();
                 }
             }
-
+            console.log("quickCoords", quickCoords);
             if (quickCoords) {
                 setCoords(quickCoords);
             }
@@ -75,7 +86,9 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                     longitude: loc.coords.longitude,
                 };
 
+                setFreshCoords(freshCoords);
                 setCoords(freshCoords);
+                console.log("freshCoords", freshCoords);
                 AsyncStorage.setItem(
                     CACHE_KEY,
                     JSON.stringify({ coords: freshCoords, timestamp: Date.now() })
@@ -104,7 +117,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }, []);
 
     return (
-        <LocationContext.Provider value={{ coords }}>
+        <LocationContext.Provider value={{ coords, freshCoords , updateLocation}}>
             {children}
         </LocationContext.Provider>
     );

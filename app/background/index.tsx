@@ -10,6 +10,7 @@ import {UserProfile, UserProfileRegistrationRequest} from "@/models/userProfile"
 import {HomeScreen} from "@/app/background/homeScreen";
 import {DevAsyncStorageClearButton} from "@/lib/clearer";
 import {useIsInFestivalArea} from "@/services/locationService";
+import {Entypo, FontAwesome5} from "@expo/vector-icons";
 
 export default function Index() {
     const [user, setUser] = useState<UserProfile | null>(null);
@@ -17,7 +18,9 @@ export default function Index() {
     const [loading, setLoading] = useState(false);
     const [jwtToken, setJwtToken] = useState<string | null>(null);
     const [terminated, setTerminated] = useState(false);
-    const isInFestivalArea =  useIsInFestivalArea();
+    const [forceFreshCheck, setForceFreshCheck] = useState(false);
+
+    const { isInFestivalArea, isUpdating }  =  useIsInFestivalArea( forceFreshCheck ? Date.now() : undefined );
 
     const fetchUserProfile = async () => {
         await userProfileService.validatePushTokenAsync();
@@ -49,6 +52,12 @@ export default function Index() {
         checkTimeBomb().catch(err => console.error(err));
 
     }, []);
+
+    useEffect(() => {
+        if (!isUpdating && forceFreshCheck) {
+            setForceFreshCheck(false);
+        }
+    }, [isUpdating]);
 
     const registerUser = async (userProfile: UserProfileRegistrationRequest) => {
         setLoading(true);
@@ -85,9 +94,21 @@ export default function Index() {
                 {jwtToken === null &&  !isInFestivalArea && (
                     <Layout style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: "transparent" }}>
                         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                            <Text style={{ fontSize: 16, padding: 20, textAlign: 'center' }}>
-                                Tato aplikace je dostupná pouze účastníkům festivalu UNITED ve Vsetíně.
+                            <Text category="h6" style={{ textAlign: 'center', marginBottom: 12 }}>
+                                Hmm... vypadá to, že nejsi na festivalu 🎪
                             </Text>
+                            <Text appearance="hint" style={{ textAlign: 'center', marginBottom: 24 }}>
+                                Tato aplikace je dostupná pouze účastníkům festivalu UNITED ve Vsetíně.{"\n"}
+                                Zkontroluj, jestli máš zapnutou polohu  <Entypo name="location" size={24} color="#8F9BB3" />
+                            </Text>
+                            <Button
+                                appearance="outline"
+                                disabled={isUpdating}
+                                status="info"
+                                accessoryLeft={() => <FontAwesome5 name="search-location" size={20} color="#3366FF" />}
+                                onPress={() => {setForceFreshCheck(true);}}>
+                                {isUpdating ? 'Načítám polohu...' : 'Zkusit znovu'}
+                            </Button>
                         </View>
                     </Layout>
                 )}

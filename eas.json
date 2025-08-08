@@ -45,6 +45,10 @@
         "simulator": false
       },
       "autoIncrement": true,
+      "appVersion": {
+        "version": "1.0.1-dev",
+        "buildNumber": "100-dev"
+      },
       "env": {
         "APP_ENV": "dev"
       }
