@@ -4,6 +4,7 @@ export default ({ config }) => {
 
   return {
     expo: {
+      ...config,
       name: `Unilove${nameSuffix}`,
       slug: 'unilove',
       version: '1.0.1',
@@ -35,21 +36,50 @@ export default ({ config }) => {
           foregroundImage: './assets/images/icon.png',
           backgroundColor: '#ffffff'
         },
-        googleServicesFile: './certs/google-services.json', // 🔹 propojení Firebase FCM
-        edgeToEdgeEnabled: false, // 🔹 nezakrývej status bar
-        softwareKeyboardLayoutMode: 'pan', // 🔹 klávesnice posune obsah místo překrytí
+        googleServicesFile: './certs/google-services.json',
+        edgeToEdgeEnabled: false,
+        softwareKeyboardLayoutMode: 'pan',
         configChanges: [
           'keyboard',
           'keyboardHidden',
           'orientation',
           'screenSize'
-        ], // 🔹 zabrání přemountování při klávesnici
+        ],
         permissions: [
           'READ_EXTERNAL_STORAGE',
           'ACCESS_COARSE_LOCATION',
           'ACCESS_FINE_LOCATION',
           'POST_NOTIFICATIONS'
-        ]
+        ],
+        config: {
+          supportsScreens: {
+            smallScreens: true,
+            normalScreens: true,
+            largeScreens: false,
+            xlargeScreens: false
+          }
+        },
+        // Tohle přidá <uses-feature> přímo do AndroidManifest.xml
+        manifest: {
+          usesFeatures: [
+            {
+              name: 'android.hardware.touchscreen',
+              required: true
+            },
+            {
+              name: 'android.software.vr.mode',
+              required: false
+            },
+            {
+              name: 'android.software.xr.api.openxr',
+              required: false
+            },
+            {
+              name: 'android.software.xr.api.spatial',
+              required: false
+            }
+          ]
+        }
       },
 
       web: {
@@ -57,18 +87,14 @@ export default ({ config }) => {
         output: 'static',
         favicon: './assets/images/favicon.png'
       },
-
+      splash: {
+        image: './assets/images/splash.png',
+        resizeMode: 'cover',
+        backgroundColor: '#000000'
+      },
       plugins: [
         'expo-router',
         'expo-notifications',
-        [
-          'expo-splash-screen',
-          {
-            image: './assets/images/splash.png',
-            resizeMode: 'cover',
-            backgroundColor: '#000000'
-          }
-        ],
         'expo-asset',
         'expo-location'
       ],

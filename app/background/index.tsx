@@ -19,7 +19,8 @@ export default function Index() {
     const [jwtToken, setJwtToken] = useState<string | null>(null);
     const [terminated, setTerminated] = useState(false);
     const [forceFreshCheck, setForceFreshCheck] = useState(false);
-    const [checkTrigger, setCheckTrigger] = useState<number | undefined>(Date.now());
+    const [checkTrigger, setCheckTrigger] = useState<number | undefined>();
+    const [initialLoad, setInitialLoad] = useState(true);
     const { isInFestivalArea, isUpdating: isLocationUpdating }  = useIsInFestivalArea(checkTrigger);
     //const  isInFestivalArea = true;
     //const  isUpdating = false;
@@ -69,12 +70,26 @@ export default function Index() {
         setLoading(false);
     }
 
+    useEffect(() => {
+        if (!isLocationUpdating && initialLoad) {
+            setInitialLoad(false);
+        }
+    }, [isLocationUpdating, initialLoad]);
+
     if (terminated) {
         return (
             <View style={styles.centered}>
                 <Text category="h4" style={{ textAlign: 'center', color: 'red' }}>
                     Aplikace byla ukončena.
                 </Text>
+            </View>
+        );
+    }
+
+    if (isLocationUpdating) {
+        return (
+            <View style={styles.overlay}>
+                <HeartLoader play={true}/>
             </View>
         );
     }
@@ -131,7 +146,7 @@ export default function Index() {
                 )}
                 {loading && (
                     <View style={styles.overlay}>
-                        <HeartLoader />
+                        <HeartLoader play={loading} />
                     </View>
                 )}
                 {!loading && !user && !userIsBlocked  &&(

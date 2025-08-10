@@ -1,14 +1,13 @@
 import React, {useEffect, useRef, useState} from 'react';
-import { AppState } from 'react-native';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Coords, LocationContext } from '@/providers/locationProvider/locationContext';
 import {useAppStateChange} from "@/providers/useAppStateChange";
 
 const CACHE_KEY = 'cachedLocation';
-const MAX_CACHE_AGE_MS = 5 * 60 * 1000; // 5 min
-const MIN_DISTANCE_CHANGE_METERS = 1;   // přesnost 1m
-
+const MAX_CACHE_AGE_MS = 5 * 60 * 1000; // 5 min for normal cache validity
+const MAX_QUICK_FETCH_AGE_MS = 12 * 60 * 60 * 1000; // 12 hours for quick fetch eligibility
+const MIN_DISTANCE_CHANGE_METERS = 1; // precision threshold
 
 function deg2rad(deg: number): number {
     return deg * (Math.PI / 180);
@@ -19,11 +18,10 @@ export function getDistanceInMeters(from: Coords, to: Coords): number {
     const dLat = deg2rad(to.latitude - from.latitude);
     const dLon = deg2rad(to.longitude - from.longitude);
     const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.sin(dLat / 2) ** 2 +
         Math.cos(deg2rad(from.latitude)) *
         Math.cos(deg2rad(to.latitude)) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
+        Math.sin(dLon / 2) ** 2;
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
 }
@@ -33,28 +31,22 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const [freshCoords, setFreshCoords] = useState<Coords | null>(null);
     const [updating, setUpdating] = useState(false);
 
-    const getLastValidLocation = async (): Promise<Coords | null> => {
+    const getLastValidLocation = async (): Promise<{coords: Coords, timestamp: number} | null> => {
         const raw = await AsyncStorage.getItem(CACHE_KEY);
         if (!raw) return null;
 
         try {
             const parsed = JSON.parse(raw);
-            const age = Date.now() - parsed.timestamp;
-            if (age < MAX_CACHE_AGE_MS) {
-                return parsed.coords;
-            }
+            return { coords: parsed.coords, timestamp: parsed.timestamp };
         } catch {
             return null;
         }
-
-        return null;
     };
 
     const getLiveLocationWithTimeout = async (timeoutMs: number): Promise<Coords | null> => {
         const locationPromise = (async () => {
-
             const loc = await Location.getCurrentPositionAsync({
-                accuracy: Location.Accuracy.BestForNavigation, // nejvyšší přesnost
+                accuracy: Location.Accuracy.BestForNavigation,
             });
             return {
                 latitude: loc.coords.latitude,
@@ -70,16 +62,24 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
 
     const updateLocation = async () => {
-        if (updating) return; // zamezí paralelním voláním
+        if (updating) return;
         setUpdating(true);
 
         try {
-            console.log("📍 updating location");
+            console.log("📍 Updating location");
             const { status } = await Location.requestForegroundPermissionsAsync();
             if (status !== 'granted') return;
 
-            // 1️⃣ Rychlá poloha do 2s
-            let quickCoords = await getLiveLocationWithTimeout(2000);
+            // Check if cached location exists and is younger than 12 hours
+            const lastCached = await getLastValidLocation();
+            const canUseQuickFetch = lastCached && (Date.now() - lastCached.timestamp) <= MAX_QUICK_FETCH_AGE_MS;
+
+            let quickCoords: Coords | null = null;
+
+            if (canUseQuickFetch) {
+                // Quick 2s attempt
+                quickCoords = await getLiveLocationWithTimeout(2000);
+            }
 
             if (!quickCoords) {
                 const lastKnown = await Location.getLastKnownPositionAsync();
@@ -88,17 +88,16 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                         latitude: lastKnown.coords.latitude,
                         longitude: lastKnown.coords.longitude,
                     };
-                } else {
-                    quickCoords = await getLastValidLocation();
+                } else if (lastCached && (Date.now() - lastCached.timestamp) <= MAX_CACHE_AGE_MS) {
+                    quickCoords = lastCached.coords;
                 }
             }
 
-            // Ulož, pokud se změnilo víc než 1m
             if (quickCoords && (!coords || getDistanceInMeters(coords, quickCoords) > MIN_DISTANCE_CHANGE_METERS)) {
                 setCoords(quickCoords);
             }
 
-            // 2️⃣ Na pozadí čekáme na přesnější polohu
+            // Fetch more accurate location in the background
             Location.getCurrentPositionAsync({
                 accuracy: Location.Accuracy.BestForNavigation,
             }).then(loc => {
@@ -116,11 +115,11 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                     );
                 }
             }).catch(err => {
-                console.warn('Pozadí selhalo:', err);
+                console.warn('Background location fetch failed:', err);
             });
 
         } catch (err) {
-            console.warn('Nepodařilo se získat polohu:', err);
+            console.warn('Failed to get location:', err);
         } finally {
             setUpdating(false);
         }
@@ -137,7 +136,6 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     const watchRef = useRef<Location.LocationSubscription | null>(null);
     useEffect(() => {
-
         (async () => {
             watchRef.current = await Location.watchPositionAsync(
                 {

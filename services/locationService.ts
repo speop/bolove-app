@@ -9,14 +9,14 @@ type Coords = {
 
 const VSETIN_COORDS: Coords = { latitude: 49.3389, longitude: 17.9965 };
 const HAVIROV_COORDS: Coords = { latitude: 49.7798, longitude: 18.4369 };
-const MAX_DISTANCE_METERS = 8000;
+const MAX_DISTANCE_METERS = 10000;
 const MIN_CHANGE_METERS = 1;
 
 
 
 export const useIsInFestivalArea = (
     forceUpdateKey?: number
-): { isInFestivalArea: boolean; isUpdating: boolean } => {
+): { isInFestivalArea: boolean; isUpdating: boolean }   => {
     const { coords, freshCoords, updateLocation } = useContext(LocationContext);
     const [lastCoords, setLastCoords] = useState<Coords | null>(null);
     const [isInside, setIsInside] = useState(false);
