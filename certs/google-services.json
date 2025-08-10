@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "337733980586",
+    "project_id": "unilove-34159",
+    "storage_bucket": "unilove-34159.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:337733980586:android:485a04c60204e355219bd3",
+        "android_client_info": {
+          "package_name": "cz.boapps.unilove.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDzAYhKTeN0lk7JAuOzPc08GFrka5viUV0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,6 +1,15 @@
 import {UserProfile} from "@/models/userProfile";
 import {Button, Layout, ListItem, Text} from "@ui-kitten/components";
-import {Alert, FlatList, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, TouchableWithoutFeedback} from "react-native"
+import {
+    Alert,
+    FlatList,
+    Pressable,
+    RefreshControl,
+    ScrollView,
+    StyleSheet,
+    TouchableOpacity,
+    TouchableWithoutFeedback
+} from "react-native"
 import {useRouter} from "expo-router";
 import React, {useEffect, useRef, useState} from "react";
 import {interactionService} from "@/services/interactionService";
@@ -18,6 +27,8 @@ import {NotificationType, WsNotificationPayload} from "@/dto/socketDto";
 import {useSocket} from "@/services/socketService";
 import FullscreenImageModal from "@/components/fullScreenImageModal";
 import {usePushNotification} from "@/providers/pushNotification/pushNotificationContext";
+import {Gesture, GestureDetector, GestureHandlerRootView, TapGestureHandler} from "react-native-gesture-handler";
+import {runOnJS} from "react-native-reanimated";
 
 export type HomeScreenProps = {
     userProfile: UserProfile;
@@ -118,23 +129,29 @@ export function HomeScreen(props: HomeScreenProps) {
     const tapCountRef = useRef(0);
     const lastTapTimeRef = useRef(Date.now());
 
-    const handleSecretTap = () => {
-        const now = Date.now();
-        const timeSinceLastTap = now - lastTapTimeRef.current;
-
-        if (timeSinceLastTap < 200) {
-            tapCountRef.current += 1;
-        } else {
-            tapCountRef.current = 1;
-        }
-
-        lastTapTimeRef.current = now;
-
-        if (tapCountRef.current >= 7) {
-            tapCountRef.current = 0;
-            router.push('/loggerScreen');
-        }
+    const navigateToLogger = () => {
+        router.push('/loggerScreen');
     };
+
+    const tapGesture = Gesture.Tap()
+        .maxDuration(250)
+        .onEnd(() => {
+            const now = Date.now();
+            const delta = now - lastTapTimeRef.current;
+
+            if (delta < 300) {
+                tapCountRef.current += 1;
+            } else {
+                tapCountRef.current = 1;
+            }
+
+            lastTapTimeRef.current = now;
+
+            if (tapCountRef.current >= 7) {
+                tapCountRef.current = 0;
+                runOnJS(navigateToLogger)();
+            }
+        });
 
     const renderItem = ({ item}: { item: InteractionModel; index: number }) => {
         const latestMessage = latestMessages?.find(
@@ -218,12 +235,13 @@ export function HomeScreen(props: HomeScreenProps) {
     }, []);
 
     return (
-        <TouchableWithoutFeedback onPress={handleSecretTap}>
+        <GestureHandlerRootView style={{ flex: 1 }}>
+        <GestureDetector gesture={tapGesture} >
             <Layout style={{flex: 1, width: '100%', backgroundColor: "transparent"}}>
                 <HeaderBar />
                 <ScrollView
                     contentContainerStyle={{flexGrow: 1}}
-                    style={{padding: 16}}
+                    style={{padding: 16, backgroundColor: "transparent"}}
                     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
                     <Layout style={{marginVertical: 10, display: "flex", alignItems: "center", backgroundColor: "transparent"}}>
                         <TouchableOpacity onPress={() => setIsImageFullscreen(true)}>
@@ -292,7 +310,8 @@ export function HomeScreen(props: HomeScreenProps) {
                     base64={profilePicture}
                 />
             </Layout>
-        </TouchableWithoutFeedback>
+        </GestureDetector>
+        </GestureHandlerRootView>
     )
 }
 

@@ -11,20 +11,26 @@
         "simulator": true
       },
       "env": {
-        "APP_ENV": "dev"
+        "APP_ENV": "dev",
+        "VERSION_CODE": "101",
+        "BUILD_NUMBER": "101-dev"
       }
     },
     "preview": {
       "distribution": "internal",
       "env": {
-        "APP_ENV": "preview"
+        "APP_ENV": "preview",
+        "VERSION_CODE": "150",
+        "BUILD_NUMBER": "150-preview"
       }
     },
     "production": {
       "distribution": "store",
       "autoIncrement": true,
       "env": {
-        "APP_ENV": "prod"
+        "APP_ENV": "prod",
+        "VERSION_CODE": "200",
+        "BUILD_NUMBER": "200"
       }
     },
     "prodLocal": {
@@ -44,11 +50,10 @@
       "ios": {
         "simulator": false
       },
-      "autoIncrement": true,
-      "appVersion": {
-        "version": "1.0.1-dev",
-        "buildNumber": "100-dev"
+      "android": {
+        "buildType": "apk"
       },
+      "autoIncrement": true,
       "env": {
         "APP_ENV": "dev"
       }
@@ -59,6 +64,9 @@
       "credentialsSource": "local",
       "ios": {
         "simulator": false
+      },
+      "android": {
+        "buildType": "apk"
       },
       "env": {
         "APP_ENV": "dev"

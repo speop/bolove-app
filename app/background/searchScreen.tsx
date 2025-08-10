@@ -30,7 +30,7 @@ export default function SearchScreen() {
     const [loading, setLoading] = useState(false);
     const [loaderOpacity, setLoaderOpacity] = useState<number>(0.4);
     const [searchNextButtonVisible, setSearchNextButtonVisible] = useState(false);
-    const  isInFestivalArea = useIsInFestivalArea();
+    const  {isInFestivalArea}= useIsInFestivalArea();
 
     // Use zustand store to access and update external data
     const discoveredProfiles = useProfileStore(state => state.profiles);
@@ -134,6 +134,7 @@ export default function SearchScreen() {
 
     const discoverUserAsync = async () => {
         setLoading(true);
+        console.log("in festival area:",isInFestivalArea);
         if(!isInFestivalArea) {
             setLoading(false);
             return;
@@ -175,18 +176,18 @@ export default function SearchScreen() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [discoveredProfiles]);
 
-    useEffect(() => {
-        const handleInitialLoad = async () => {
-            if (discoveredProfiles?.length < 1) await discoverUserAsync().catch(console.error);
-            else {
-                setLoading(true);
-                setSearchNextButtonVisible(true);
-                setLoading(false);
-            }
-        };
+    const handleInitialLoad = async () => {
+        if (discoveredProfiles?.length < 1) await discoverUserAsync().catch(console.error);
+        else {
+            setLoading(true);
+            setSearchNextButtonVisible(true);
+            setLoading(false);
+        }
+    };
 
+    useEffect(() => {
         handleInitialLoad().catch(console.error)
-    }, []);
+    }, [isInFestivalArea]);
 
 
     useEffect(() => {
@@ -239,7 +240,7 @@ export default function SearchScreen() {
 
                 </View>
                 <Layout style={styles.footer}>
-                    {searchNextButtonVisible && (
+                    {searchNextButtonVisible && isInFestivalArea && (
                             <Button onPress={discoverUserAsync} style={styles.button}>
                                 Vyhledat další
                             </Button>

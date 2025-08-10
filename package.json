@@ -21,6 +21,8 @@
     "@react-navigation/elements": "^2.3.8",
     "@react-navigation/native": "^7.1.6",
     "@ui-kitten/components": "^5.3.1",
+    "babel-plugin-conditional-compilation": "^0.0.1",
+    "babel-plugin-transform-inline-environment-variables": "^0.4.4",
     "eslint-config-expo": "~9.2.0",
     "expo": "53.0.20",
     "expo-asset": "~11.1.7",
@@ -58,9 +60,7 @@
     "react-native-web": "~0.20.0",
     "react-native-webview": "13.13.5",
     "socket.io-client": "^4.8.1",
-    "zustand": "^5.0.6",
-    "babel-plugin-conditional-compilation": "^0.0.1",
-    "babel-plugin-transform-inline-environment-variables": "^0.4.4"
+    "zustand": "^5.0.6"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

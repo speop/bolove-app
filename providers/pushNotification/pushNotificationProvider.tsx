@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import * as Notifications from 'expo-notifications';
-import { AppState, AppStateStatus } from 'react-native';
 import { useRouter } from 'expo-router';
 import { NotificationResponse } from 'expo-notifications';
 import { NotificationType } from '@/dto/socketDto';
 import { PushNotificationContext } from './pushNotificationContext';
+import { useAppStateChange } from '@/providers/useAppStateChange';
 
 export const PushNotificationProvider = ({ children }: { children: React.ReactNode }) => {
     const [notification, setNotification] = useState<NotificationResponse | null>(null);
     const lastHandledNotificationIdRef = useRef<string | null>(null);
-    const appState = useRef(AppState.currentState);
     const router = useRouter();
 
     const consumeNotification = () => {
@@ -67,6 +66,7 @@ export const PushNotificationProvider = ({ children }: { children: React.ReactNo
         }
     };
 
+    // Notifikační listener
     useEffect(() => {
         log('🧩 Mounting notification listeners');
 
@@ -80,32 +80,29 @@ export const PushNotificationProvider = ({ children }: { children: React.ReactNo
         };
     }, []);
 
-    useEffect(() => {
-        const handleAppStateChange = async (nextAppState: AppStateStatus) => {
-            log(`📱 AppState changed: ${appState.current} ➡️ ${nextAppState}`);
-            appState.current = nextAppState;
+    // Všechny změny AppState + detekce true backgroundu jsou v hooku
+    useAppStateChange(
+        async (timeInBackground) => {
+            log(`✅ App returned from true background (${timeInBackground} ms)`);
 
-            if (nextAppState === 'active') {
-                try {
-                    const last = await Notifications.getLastNotificationResponseAsync();
-                    if (last) {
-                        log('📤 Handling last notification from background/quit state');
-                        handleNotification(last, 'getLastNotificationResponseAsync');
-                    } else {
-                        log('📭 No notification found from getLastNotificationResponseAsync');
-                    }
-                } catch (err) {
-                    log('❌ Error in getLastNotificationResponseAsync:', err);
+            try {
+                const last = await Notifications.getLastNotificationResponseAsync();
+                if (last?.notification?.request?.identifier) {
+                    handleNotification(last, 'getLastNotificationResponseAsync');
                 }
+            } catch (err) {
+                log('❌ Error in getLastNotificationResponseAsync:', err);
             }
-        };
-
-        const appStateSub = AppState.addEventListener('change', handleAppStateChange);
-        return () => appStateSub.remove();
-    }, []);
+        },
+        (prev, next) => {
+            log(`📱 AppState changed: ${prev} ➡️ ${next}`);
+        },
+    );
 
     return (
-        <PushNotificationContext.Provider value={{ notification, setNotification, consumeNotification }}>
+        <PushNotificationContext.Provider
+            value={{ notification, setNotification, consumeNotification }}
+        >
             {children}
         </PushNotificationContext.Provider>
     );

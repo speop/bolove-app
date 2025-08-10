@@ -7,6 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import Eula from "@/app/background/eula";
 import Markdown from "react-native-markdown-display";
 import Ionicons from '@expo/vector-icons/Ionicons';
+import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 const MAX_PHOTO_SIZE_MB = 10;
 export const IMAGE_RADIUS = 20;
@@ -47,6 +48,9 @@ export const ProfileComponent = (props: ProfileScreenProps) =>
     const [nextEnabled, setNextEnabled] = useState(false);
     const [currentPage, setCurrentPage] = useState(0);
 
+    const insets = useSafeAreaInsets();
+    const keyboardOffset = Platform.OS === 'ios' ? insets.top : 0;
+
     const onAgeChange = (value: string) => {
         // Allow only numeric input and ignore non-numeric
         if (/^\d*$/.test(value)) {
@@ -75,7 +79,7 @@ export const ProfileComponent = (props: ProfileScreenProps) =>
             mediaTypes: ['images'],
             allowsEditing: true,
             aspect: [4, 3],
-            quality: 2,
+            quality: 0.8,
             base64: true,
         });
 
@@ -150,8 +154,8 @@ export const ProfileComponent = (props: ProfileScreenProps) =>
 
     return (
         <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            keyboardVerticalOffset={keyboardOffset}
             style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: "transparent" }}>
             {currentPage === 0 && (
                 <Input

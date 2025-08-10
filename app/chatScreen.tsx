@@ -7,7 +7,7 @@ import {
     TouchableOpacity,
     View,
     AppState,
-    AppStateStatus,
+    AppStateStatus, ActivityIndicator,
 } from 'react-native';
 import { Button, Input, Layout, Modal, Text, useTheme } from '@ui-kitten/components';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -42,6 +42,7 @@ const ChatScreen = () => {
     const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false);
     const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
     const [sendButtonDisable, setSendButtonDisable] = useState(false);
+    const [loadingMessages, setLoadingMessages] = useState(false);
 
     const { addMessageListener, removeMessageListener } = useSocket();
     const { consumeNotification } = usePushNotification();
@@ -51,6 +52,8 @@ const ChatScreen = () => {
     const window = Dimensions.get('window');
     const safeHeight = window.height - insets.top - insets.bottom;
     const safeWidth = window.width - insets.left - insets.right;
+
+    const keyboardOffset = Platform.OS === 'ios' ? insets.top : 0;
 
     const loadChatPartnerData = async (interactionId: string, optionalMyId?: string) => {
         try {
@@ -75,10 +78,13 @@ const ChatScreen = () => {
 
     const loadMessages = async (id: string) => {
         try {
+            setLoadingMessages(true);
             const msgs = await messageService.getMessagesByInteractionId(id);
             setMessages(msgs ?? []);
         } catch (err) {
             console.error('Error during messages load:', err);
+        } finally {
+            setLoadingMessages(false);
         }
     };
 
@@ -147,10 +153,9 @@ const ChatScreen = () => {
 
     return (
         <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            keyboardVerticalOffset={80}
-            style={{ flex: 1, backgroundColor: theme['background-basic-color-1'] }}
-        >
+            behavior="padding"
+            keyboardVerticalOffset={keyboardOffset}
+            style={{ flex: 1, backgroundColor: theme['background-basic-color-1'] }}>
             {/* Header row */}
             <View style={styles.header}>
                 <BackButton onPress={() => router.replace("/background")} />
@@ -164,6 +169,12 @@ const ChatScreen = () => {
                     </TouchableOpacity>
                 </View>
             </View>
+            {/* Loading indicator */}
+            {loadingMessages && (
+                <View style={{ paddingVertical: 8 }}>
+                    <ActivityIndicator size="small" color={theme['color-primary-500']} />
+                </View>
+            )}
 
             <MessageListComponent messages={messages} myId={myId} />
 

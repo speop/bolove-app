@@ -1,5 +1,6 @@
 import {useContext, useEffect, useState} from 'react';
 import { LocationContext } from '@/providers/locationProvider/locationContext';
+import {getDistanceInMeters} from "@/providers/locationProvider/locationProvider";
 
 type Coords = {
     latitude: number;
@@ -8,26 +9,14 @@ type Coords = {
 
 const VSETIN_COORDS: Coords = { latitude: 49.3389, longitude: 17.9965 };
 const HAVIROV_COORDS: Coords = { latitude: 49.7798, longitude: 18.4369 };
-const MAX_DISTANCE_METERS = 10000;
+const MAX_DISTANCE_METERS = 8000;
+const MIN_CHANGE_METERS = 1;
 
-function deg2rad(deg: number): number {
-    return deg * (Math.PI / 180);
-}
 
-function getDistanceInMeters(from: Coords, to: Coords): number {
-    const R = 6371000;
-    const dLat = deg2rad(to.latitude - from.latitude);
-    const dLon = deg2rad(to.longitude - from.longitude);
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(deg2rad(from.latitude)) *
-        Math.cos(deg2rad(to.latitude)) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
-}
-export const useIsInFestivalArea = (forceUpdateKey?: number): { isInFestivalArea: boolean; isUpdating: boolean } => {
+
+export const useIsInFestivalArea = (
+    forceUpdateKey?: number
+): { isInFestivalArea: boolean; isUpdating: boolean } => {
     const { coords, freshCoords, updateLocation } = useContext(LocationContext);
     const [lastCoords, setLastCoords] = useState<Coords | null>(null);
     const [isInside, setIsInside] = useState(false);
@@ -52,14 +41,19 @@ export const useIsInFestivalArea = (forceUpdateKey?: number): { isInFestivalArea
             return;
         }
 
-        // Avoid unnecessary recalculations
-        if (lastCoords && lastCoords.latitude === current.latitude &&lastCoords.longitude === current.longitude) return;
+        // Pokud se změnilo méně než 1m → ignoruj
+        if (lastCoords && getDistanceInMeters(lastCoords, current) <= MIN_CHANGE_METERS) {
+            return;
+        }
+
         setLastCoords(current);
 
-        const FESTIVAL_COORDS = process.env.APP_ENV === 'dev' ? HAVIROV_COORDS : VSETIN_COORDS;
+        const FESTIVAL_COORDS =
+            process.env.APP_ENV === 'dev' ? HAVIROV_COORDS : VSETIN_COORDS;
 
         const distance = getDistanceInMeters(current, FESTIVAL_COORDS);
-        console.log(`📏 Distance from festival: ${distance}m`);
+        console.log(`📏 Distance from festival: ${distance}m, inside: ${distance <= MAX_DISTANCE_METERS}`);
+
         setIsInside(distance <= MAX_DISTANCE_METERS);
     }, [coords, freshCoords, forceUpdateKey]);
 

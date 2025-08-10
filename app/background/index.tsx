@@ -19,8 +19,10 @@ export default function Index() {
     const [jwtToken, setJwtToken] = useState<string | null>(null);
     const [terminated, setTerminated] = useState(false);
     const [forceFreshCheck, setForceFreshCheck] = useState(false);
-
-    const { isInFestivalArea, isUpdating }  =  useIsInFestivalArea( forceFreshCheck ? Date.now() : undefined );
+    const [checkTrigger, setCheckTrigger] = useState<number | undefined>(Date.now());
+    const { isInFestivalArea, isUpdating: isLocationUpdating }  = useIsInFestivalArea(checkTrigger);
+    //const  isInFestivalArea = true;
+    //const  isUpdating = false;
 
     const fetchUserProfile = async () => {
         await userProfileService.validatePushTokenAsync();
@@ -54,10 +56,10 @@ export default function Index() {
     }, []);
 
     useEffect(() => {
-        if (!isUpdating && forceFreshCheck) {
+        if (!isLocationUpdating && forceFreshCheck) {
             setForceFreshCheck(false);
         }
-    }, [isUpdating]);
+    }, [isLocationUpdating]);
 
     const registerUser = async (userProfile: UserProfileRegistrationRequest) => {
         setLoading(true);
@@ -91,7 +93,7 @@ export default function Index() {
                         <ProfileComponent action="Registrovat" onAction={registerUser} />
                     </Layout>
                 )}
-                {jwtToken === null &&  !isInFestivalArea && (
+                {jwtToken === null &&  !isInFestivalArea &&  (
                     <Layout style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: "transparent" }}>
                         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
                             <Text category="h6" style={{ textAlign: 'center', marginBottom: 12 }}>
@@ -103,11 +105,11 @@ export default function Index() {
                             </Text>
                             <Button
                                 appearance="outline"
-                                disabled={isUpdating}
+                                disabled={isLocationUpdating}
                                 status="info"
                                 accessoryLeft={() => <FontAwesome5 name="search-location" size={20} color="#3366FF" />}
-                                onPress={() => {setForceFreshCheck(true);}}>
-                                {isUpdating ? 'Načítám polohu...' : 'Zkusit znovu'}
+                                onPress={() => setCheckTrigger(Date.now())}>
+                                {isLocationUpdating ? 'Načítám polohu...' : 'Zkusit znovu'}
                             </Button>
                         </View>
                     </Layout>
