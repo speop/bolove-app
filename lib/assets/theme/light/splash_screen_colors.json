@@ -1,0 +1,13 @@
+{
+  "gradientTextStart": "#FFCC3366",
+  "gradientTextEnd": "#FF6633CC",
+  "plexusBase": "#FFCC3366",
+  "copyrightText": "#4D000000",
+  "plexusGradientOverlayStart": "#0FCC3366",
+  "plexusGradientOverlayEnd": "#00000000",
+  "plexusHSV": {
+    "alpha": 0.9,
+    "saturation": 0.8,
+    "value": 0.7
+  }
+}

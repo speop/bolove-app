@@ -1,62 +1,229 @@
 import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:bolove/generated/theme_provider.g.dart';
 
 class SplashScreen extends StatefulWidget {
-  final ValueNotifier<bool> readyNotifier;
+  final Future<void> Function() onReady;
   final Widget nextScreen;
-  const SplashScreen({super.key, required this.readyNotifier, required this.nextScreen});
-  @override State<SplashScreen> createState() => _SplashScreenState();
+  const SplashScreen({Key? key, required this.onReady, required this.nextScreen}) : super(key: key);
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _TextParticle {
+  double x, y, vx, vy;
+  double z, vz;          // <-- pozice a rychlost v ose Z
+  double opacity;
+  double blur;
+  final Color color;
+  _TextParticle({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    this.z = 0.0,
+    this.vz = 0.0,
+    required this.opacity,
+    required this.blur,
+    required this.color,
+  });
+}
+
+class _PlexusParticle {
+  double x, y, vx, vy, radius, hue;
+  double opacity;
+  _PlexusParticle({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.radius,
+    required this.hue,
+    required this.opacity,
+  });
 }
 
 class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
-  late final AnimationController _enterController, _exitController, _particleController;
-  late List<_Particle> _particles;
+  // animátory
+  late final AnimationController _enterController;       // přílet textu (scale + focus)
+  late final AnimationController _explosionController;   // řízení rozpadového průběhu (0..1)
+  late final AnimationController _plexusFadeController;  // fade plexusu (0..1)
+  late final AnimationController _ticker;                // hlavní tick pro aktualizace
+
+  // obsah
+  final List<_PlexusParticle> _plexus = [];
+  final List<_TextParticle> _textParticles = [];
+
   final Random _rnd = Random();
   Size _size = Size.zero;
-  static const int particleCount = 80;
-  static const double maxSpeed = 0.6, lineDistance = 120.0;
-  bool _showText = true;
+
+  bool _showText = true;   // zobrazovat původní text (do doby, než začne rozpad)
+  bool _exploded = false;  // už byl spuštěn rozpad?
+
+  // nastavení
+  static const int plexusCount = 80;
+  static const double plexusMaxSpeed = 0.6;
+  static const double lineDistance = 120.0;
 
   @override
   void initState() {
     super.initState();
-    _particles = [];
+
+    // přílet textu: scale 1.4 -> 1.0, blur 12 -> 0
     _enterController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
-    _exitController = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
-          setState(() => _showText = false);
+
+    // explosion progress (řídí blur/opacity textových částic)
+    _explosionController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+
+    // fade plexusu při ukončení (0..1)
+    _plexusFadeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+
+    // ticker pro frame updates
+    _ticker = AnimationController(vsync: this, duration: const Duration(days: 1));
+    _ticker.addListener(_tick);
+    _ticker.repeat();
+
+    // Po prvním layoutu inicializujeme velikosti, plexus a předrenderujeme text -> částečky
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _size = MediaQuery.of(context).size;
+      _initPlexus();
+      await _renderTextToParticlesPrecompute(); // naplní _textParticles (s nulovými rychlostmi a z=0)
+      // počkáme, až main zavolá onReady
+      await widget.onReady();
+      _triggerExplosion(); // ihned spustíme rozpad + plexus fade
+    });
+  }
+
+  // --- init plexus ---
+  void _initPlexus() {
+    _plexus.clear();
+    for (int i = 0; i < plexusCount; i++) {
+      final angle = _rnd.nextDouble() * 2 * pi;
+      final speed = _rnd.nextDouble() * plexusMaxSpeed;
+      _plexus.add(_PlexusParticle(
+        x: _rnd.nextDouble() * _size.width,
+        y: _rnd.nextDouble() * _size.height,
+        vx: cos(angle) * speed,
+        vy: sin(angle) * speed,
+        radius: 1.6 + _rnd.nextDouble() * 2.4,
+        hue: 280 + _rnd.nextDouble() * 80,
+        opacity: 1.0,
+      ));
+    }
+  }
+
+  // --- předvýpočet textových částic (bez rychlostí, z=0) ---
+  Future<void> _renderTextToParticlesPrecompute() async {
+    final text = 'BoLOVE';
+    const double fontSize = 56;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 6,
+          foreground: Paint()
+            ..shader =  LinearGradient(
+              colors: [AppTheme.splash_screen.gradientTextStart, AppTheme.splash_screen.gradientTextEnd],
+            ).createShader(Rect.fromLTWH(0, 0, 300, 0)),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
+    )..layout();
+
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    painter.paint(canvas, Offset.zero);
+    final picture = recorder.endRecording();
+
+    final image = await picture.toImage(painter.width.ceil(), painter.height.ceil());
+    final byteData = await image.toByteData(format: ImageByteFormat.rawRgba);
+    if (byteData == null) return;
+    final pixels = byteData.buffer.asUint8List();
+
+    _textParticles.clear();
+    // krok = 1 pro hustý rozpad; délku omezíme náhodným filtrem pro výkon (ale vysoká hustota)
+    for (int y = 0; y < image.height; y++) {
+      for (int x = 0; x < image.width; x++) {
+        final idx = (y * image.width + x) * 4;
+        final alpha = pixels[idx + 3];
+        if (alpha > 0 && _rnd.nextDouble() < 0.9) { // 90% pixelů -> hodně částic
+          final dx = (_size.width - image.width) / 2 + x.toDouble();
+          final dy = (_size.height - image.height) / 2 + y.toDouble();
+          final color = Color.fromARGB(255, pixels[idx], pixels[idx + 1], pixels[idx + 2]);
+          // ukládáme částice s nulovou rychlostí a z=0; při rozpadnutí jim nastavíme vx/vy/vz
+          _textParticles.add(_TextParticle(x: dx, y: dy, vx: 0, vy: 0, z: 0, vz: 0, opacity: 1.0, blur: 0.0, color: color));
         }
-      });
-    _particleController = AnimationController(vsync: this, duration: const Duration(days: 1))
-      ..addListener(_tickParticles)..repeat();
-    widget.readyNotifier.addListener(() { if (widget.readyNotifier.value) _startExitAnimation(); });
-  }
-
-  void _startExitAnimation() {
-    if (!_exitController.isAnimating && _showText) {
-      // místo nových částic jen zrychlíme ty stávající
-      for (final p in _particles) {
-        final angle = _rnd.nextDouble() * 2 * pi, speed = 1 + _rnd.nextDouble() * 2;
-        p.vx = cos(angle) * speed; p.vy = sin(angle) * speed;
       }
-      _exitController.forward();
     }
   }
 
-  void _tickParticles() {
-    if (_size == Size.zero) return;
-    for (final p in _particles) {
-      p.x += p.vx; p.y += p.vy;
-      p.opacity -= 0.003; // pomalé mizení
+  // --- spustit rozpad + plexus fade ---
+  void _triggerExplosion() {
+    if (_exploded) return;
+    _exploded = true;
+
+    // nastavíme rychlosti textových částic (náhodně ven) + odlet dozadu (vz < 0)
+    for (final p in _textParticles) {
+      final angle = _rnd.nextDouble() * 2 * pi;
+      final speed = 0.6 + _rnd.nextDouble() * 3.0; // variabilní rychlost x/y
+      p.vx = cos(angle) * speed;
+      p.vy = sin(angle) * speed;
+      p.vz = -(0.6 + _rnd.nextDouble() * 3.0); // odlet dozadu (negativní)
     }
-    _particles.removeWhere((p) => p.opacity <= 0);
-    if (!_showText && _particles.isEmpty) _finishSplash();
+
+    // zrychlíme plexus částice (malé zrychlení externě)
+    for (final pp in _plexus) {
+      pp.vx *= 1.8 + _rnd.nextDouble() * 1.5;
+      pp.vy *= 1.8 + _rnd.nextDouble() * 1.5;
+    }
+
+    // skryjeme původní text (nyní se ukáže pouze prach)
+    setState(() => _showText = false);
+
+    // start explosion progress (řídí blur a opacity textových částic)
+    _explosionController.forward(from: 0.0);
+
+    // současně spustíme fade plexusu (plynulý)
+    _plexusFadeController.forward(from: 0.0).whenComplete(() => _finishSplash());
+  }
+
+  // --- hlavní tick (aktualizace pozic) ---
+  void _tick() {
+    if (_size == Size.zero) return;
+
+    // move plexus particles
+    for (final p in _plexus) {
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 0 && p.vx < 0) p.vx = -p.vx;
+      if (p.x > _size.width && p.vx > 0) p.vx = -p.vx;
+      if (p.y < 0 && p.vy < 0) p.vy = -p.vy;
+      if (p.y > _size.height && p.vy > 0) p.vy = -p.vy;
+    }
+
+    // move + update text particles (po spuštění explosionController se jejich blur/opacity mění)
+    final progress = _explosionController.value.clamp(0.0, 1.0);
+    for (final tp in _textParticles) {
+      // přidáme pohyb ve všech 3 osách
+      tp.x += tp.vx;
+      tp.y += tp.vy;
+      tp.z += tp.vz; // <-- odlet dozadu
+      // opacity i blur stále řídí progress
+      tp.opacity = (1.0 - progress).clamp(0.0, 1.0);
+      tp.blur = progress * 6.0; // rozostření roste s pokrokem
+    }
+
+    // neodstraňujeme hned — necháme plexusFadeController rozhodnout o přechodu
     setState(() {});
   }
 
   void _finishSplash() {
+    // přejdeme na další obrazovku (fade je v pushReplacement viz níže)
     Navigator.of(context).pushReplacement(PageRouteBuilder(
       transitionDuration: const Duration(milliseconds: 500),
       pageBuilder: (_, __, ___) => widget.nextScreen,
@@ -65,122 +232,166 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _size = MediaQuery.of(context).size;
-      _initBackgroundParticles();
-    });
-  }
-
-  void _initBackgroundParticles() {
-    for (int i = 0; i < particleCount; i++) {
-      final x = _rnd.nextDouble() * _size.width, y = _rnd.nextDouble() * _size.height;
-      final angle = _rnd.nextDouble() * 2 * pi, speed = _rnd.nextDouble() * maxSpeed;
-      _particles.add(_Particle(
-          x: x, y: y, vx: cos(angle) * speed, vy: sin(angle) * speed,
-          radius: 1.6 + _rnd.nextDouble() * 2.4, hue: 280 + _rnd.nextDouble() * 80, opacity: 1.0
-      ));
-    }
-  }
-
-  @override
   void dispose() {
     _enterController.dispose();
-    _exitController.dispose();
-    _particleController.dispose();
+    _explosionController.dispose();
+    _plexusFadeController.dispose();
+    _ticker.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final goldenWidth = MediaQuery.of(context).size.width / 1.618;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F1A),
-      body: Stack(
-        children: [
-          Positioned.fill(child: CustomPaint(painter: _PlexusPainter(particles: _particles, lineDistance: lineDistance, colorBase: const Color(0xFFFF6B9C)))),
-          if (_showText)
-            AnimatedBuilder(
-              animation: Listenable.merge([_enterController, _exitController]),
+      backgroundColor: AppTheme.generic.background,
+      body: Stack(children: [
+        // Plexus (background) — používá fade controller pro plynulé zmizení
+        Positioned.fill(
+          child: AnimatedBuilder(
+            animation: _plexusFadeController,
+            builder: (context, child) {
+              final fade = (1.0 - _plexusFadeController.value).clamp(0.0, 1.0);
+              return Opacity(
+                opacity: fade,
+                child: CustomPaint(
+                  painter: _PlexusPainter(
+                    particles: _plexus,
+                    lineDistance: lineDistance,
+                    colorBase: AppTheme.splash_screen.plexusBase,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+
+        // text particles (prášek) — vykreslí se pouze po spuštění rozpadu (_exploded == true)
+        if (_exploded)
+          Positioned.fill(child: CustomPaint(painter: _TextParticlePainter(_textParticles, explosionProgress: _explosionController.value))),
+
+        // původní text — přijede z popředí a zaostří se (zůstane až do onReady)
+        if (_showText)
+          Center(
+            child: AnimatedBuilder(
+              animation: _enterController,
               builder: (context, child) {
-                final enterValue = Curves.easeOutBack.transform(_enterController.value.clamp(0.0, 1.0));
-                final exitValue = Curves.easeIn.transform(_exitController.value.clamp(0.0, 1.0));
-                final scale = (1.5 - enterValue) * (1 - exitValue) + (1.0 - exitValue);
-                final blur = (10.0 * (1 - enterValue)) + (10.0 * exitValue);
-                final opacity = (enterValue * (1 - exitValue)).clamp(0.0, 1.0);
-                return Center(
-                  child: SizedBox(
-                    width: goldenWidth,
-                    child: Opacity(
-                      opacity: opacity,
-                      child: Transform.scale(
-                        scale: scale,
-                        child: ImageFiltered(
-                          imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-                          child: Text(
-                            'BoLOVE',
-                            maxLines: 1,
-                            softWrap: false,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 56,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 6,
-                              foreground: Paint()..shader = LinearGradient(
-                                colors: [Color(0xFFFF6B9C), Color(0xFF9C6BFF)],
-                              ).createShader(Rect.fromLTWH(0, 0, 300, 0)),
-                            ),
-                          ),
-                        ),
-                      ),
+                final v = _enterController.value.clamp(0.0, 1.0);
+                final eased = Curves.easeOutBack.transform(v);
+                final scale = 1.0 + (1.4 - 1.0) * (1 - eased); // start 1.4 -> 1.0
+                final blur = (1 - eased) * 12.0; // start blurred -> sharp
+                final opacity = eased.clamp(0.0, 1.0);
+                return SizedBox(
+                  width: goldenWidth,
+                  child: Opacity(
+                    opacity: opacity,
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                      child: Transform.scale(scale: scale, child: child),
                     ),
                   ),
                 );
               },
+              child: Text(
+                'BoLOVE',
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 56,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 6,
+                  foreground: Paint()
+                    ..shader = LinearGradient(
+                      colors: [AppTheme.splash_screen.gradientTextStart, AppTheme.splash_screen.gradientTextEnd],
+                    ).createShader(Rect.fromLTWH(0, 0, 300, 0)),
+                ),
+              ),
             ),
-          Positioned(bottom: 18, left: 0, right: 0, child: Center(child: Text('© BoLOVE', style: TextStyle(color: Colors.white12, fontSize: 12)))),
-        ],
-      ),
+          ),
+
+        // copyright
+        Positioned(bottom: 18, left: 0, right: 0, child: Center(child: Text('© BoLOVE', style: TextStyle(color: AppTheme.splash_screen.copyrightText, fontSize: 12)))),
+      ]),
     );
   }
 }
 
+// PLEXUS painter (barvy + spojení + blur glow)
 class _PlexusPainter extends CustomPainter {
-  final List<_Particle> particles;
+  final List<_PlexusParticle> particles;
   final double lineDistance;
   final Color colorBase;
   _PlexusPainter({required this.particles, required this.lineDistance, required this.colorBase});
+
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..shader = RadialGradient(
-      center: const Alignment(-0.5, -0.3),
-      radius: 1,
-      colors: [colorBase.withOpacity(0.06), Colors.transparent],
-    ).createShader(rect));
+    // jemné radiální pozadí z neonové barvy
+    canvas.drawRect(rect, Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.5, -0.3),
+        radius: 1.0,
+        colors: [colorBase.withValues(alpha: 0.06), Colors.transparent],
+      ).createShader(rect));
+
     final linePaint = Paint()..style = PaintingStyle.stroke..strokeWidth = 0.9;
+
     for (int i = 0; i < particles.length; i++) {
       for (int j = i + 1; j < particles.length; j++) {
         final a = particles[i], b = particles[j];
-        final dx = a.x - b.x, dy = a.y - b.y, distSq = dx * dx + dy * dy;
+        final dx = a.x - b.x, dy = a.y - b.y;
+        final distSq = dx * dx + dy * dy;
         if (distSq <= lineDistance * lineDistance) {
           final t = 1 - (sqrt(distSq) / lineDistance);
-          linePaint.color = colorBase.withOpacity((t * 0.6).clamp(0.0, 0.6));
+          linePaint.color = colorBase.withValues(alpha: (t * 0.6).clamp(0.0, 0.6));
           canvas.drawLine(Offset(a.x, a.y), Offset(b.x, b.y), linePaint);
         }
       }
     }
+
     for (final p in particles) {
-      final col = HSVColor.fromAHSV(1, p.hue % 360, 0.9, 0.95).toColor();
-      canvas.drawCircle(Offset(p.x, p.y), p.radius * 2.2, Paint()..color = col.withOpacity(0.12)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+      var hsv = AppTheme.splash_screen.plexusHSV;
+      final col = HSVColor.fromAHSV(hsv.alpha, p.hue % 360, hsv.saturation, hsv.value).toColor();
+      // glow
+      canvas.drawCircle(Offset(p.x, p.y), p.radius * 2.2, Paint()
+        ..color = col.withValues(alpha: 0.12)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+      // core
       canvas.drawCircle(Offset(p.x, p.y), p.radius, Paint()..color = col);
     }
   }
-  @override bool shouldRepaint(covariant _PlexusPainter oldDelegate) => true;
+
+  @override
+  bool shouldRepaint(covariant _PlexusPainter oldDelegate) => true;
 }
 
-class _Particle {
-  double x, y, vx, vy, radius, hue, opacity;
-  _Particle({required this.x, required this.y, required this.vx, required this.vy, required this.radius, required this.hue, required this.opacity});
+// Text particle painter (prach) s blur + perspektivou (odlet dozadu)
+class _TextParticlePainter extends CustomPainter {
+  final List<_TextParticle> particles;
+  final double explosionProgress;
+  _TextParticlePainter(this.particles, {this.explosionProgress = 0.0});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    // délka prostoru "hloubky" pro mapování z (0..-L) na scale
+    const double L = 120.0;
+
+    for (final p in particles) {
+      // depth scale: když p.z klesá (negativní), scale klesá -> částice se zmenšují / ustupují
+      final depthScale = ((L + p.z) / L).clamp(0.05, 1.0);
+      final drawX = cx + (p.x - cx) * depthScale;
+      final drawY = cy + (p.y - cy) * depthScale;
+      final radius = (1.0 + (p.blur / 4.0)) * depthScale;
+      final paint = Paint()..color = p.color.withValues(alpha: (p.opacity * depthScale).clamp(0.0, 1.0));
+      if (p.blur > 0.1) paint.maskFilter = MaskFilter.blur(BlurStyle.normal, p.blur + (1.0 - depthScale) * 6.0);
+      canvas.drawCircle(Offset(drawX, drawY), radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TextParticlePainter oldDelegate) => true;
 }

@@ -1,38 +1,36 @@
+import 'package:bolove/generated/theme_provider.g.dart';
+import 'package:bolove/splash_screen.dart';
 import 'package:flutter/material.dart';
-import 'splash_screen.dart';
+import 'package:provider/provider.dart';
+import 'UI/screens/homeScreen.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => ThemeProvider(),
+      child: const BoLove(),
+    ),
+  );
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class BoLove extends StatelessWidget {
+  const BoLove({super.key});
+
   @override
   Widget build(BuildContext context) {
-    final readyNotifier = ValueNotifier<bool>(false);
-
-    // Simulace: nastavíme signál na true po 3 sekundách (nahraď tvým loadem)
-    Future.delayed(const Duration(seconds: 3), () {
-      readyNotifier.value = true;
-    });
+    final themeProvider = Provider.of<ThemeProvider>(context);
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      theme: ThemeData.light(),
+      darkTheme: ThemeData.dark(),
+      themeMode: themeProvider.flutterThemeMode, // reaguje na systém
       home: SplashScreen(
-        readyNotifier: readyNotifier,
+        onReady: () async {
+          await Future.delayed(const Duration(seconds: 3));
+        },
         nextScreen: const HomeScreen(),
       ),
-    );
-  }
-}
-
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('UNILOVE Home')),
-      body: const Center(child: Text('Welcome to UNILOVE!')),
     );
   }
 }
