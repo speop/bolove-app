@@ -1,4 +1,4 @@
-package cz.boapps.unilove.app
+package cz.boapps.app.bolove
 
 import io.flutter.embedding.android.FlutterActivity
 

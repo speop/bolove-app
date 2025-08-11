@@ -3,173 +3,143 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class SplashScreen extends StatefulWidget {
-  final Duration duration;
+  final ValueNotifier<bool> readyNotifier;
   final Widget nextScreen;
-
-  const SplashScreen({
-    super.key,
-    required this.duration,
-    required this.nextScreen,
-  });
-
-  @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  const SplashScreen({super.key, required this.readyNotifier, required this.nextScreen});
+  @override State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
+  late final AnimationController _enterController, _exitController, _particleController;
   late List<_Particle> _particles;
   final Random _rnd = Random();
-
-  static const int particleCount = 80;
-  static const double maxSpeed = 0.6;
-  static const double lineDistance = 120.0;
-
   Size _size = Size.zero;
+  static const int particleCount = 80;
+  static const double maxSpeed = 0.6, lineDistance = 120.0;
+  bool _showText = true;
 
   @override
   void initState() {
     super.initState();
     _particles = [];
-    _controller = AnimationController.unbounded(vsync: this)
-      ..addListener(_tick)
-      ..repeat(min: 0, max: 1, period: const Duration(milliseconds: 16));
-
-    Future.delayed(widget.duration, _finishSplash);
+    _enterController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+    _exitController = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          setState(() => _showText = false);
+        }
+      });
+    _particleController = AnimationController(vsync: this, duration: const Duration(days: 1))
+      ..addListener(_tickParticles)..repeat();
+    widget.readyNotifier.addListener(() { if (widget.readyNotifier.value) _startExitAnimation(); });
   }
 
-  void _finishSplash() {
-    _controller.stop();
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 700),
-        pageBuilder: (_, __, ___) => widget.nextScreen,
-        transitionsBuilder: (ctx, anim, sec, child) =>
-            FadeTransition(opacity: anim, child: child),
-      ),
-    );
+  void _startExitAnimation() {
+    if (!_exitController.isAnimating && _showText) {
+      // místo nových částic jen zrychlíme ty stávající
+      for (final p in _particles) {
+        final angle = _rnd.nextDouble() * 2 * pi, speed = 1 + _rnd.nextDouble() * 2;
+        p.vx = cos(angle) * speed; p.vy = sin(angle) * speed;
+      }
+      _exitController.forward();
+    }
   }
 
-  void _tick() {
+  void _tickParticles() {
     if (_size == Size.zero) return;
     for (final p in _particles) {
-      p.x += p.vx;
-      p.y += p.vy;
-
-      if (p.x <= 0 && p.vx < 0) p.vx = -p.vx;
-      if (p.x >= _size.width && p.vx > 0) p.vx = -p.vx;
-      if (p.y <= 0 && p.vy < 0) p.vy = -p.vy;
-      if (p.y >= _size.height && p.vy > 0) p.vy = -p.vy;
+      p.x += p.vx; p.y += p.vy;
+      p.opacity -= 0.003; // pomalé mizení
     }
+    _particles.removeWhere((p) => p.opacity <= 0);
+    if (!_showText && _particles.isEmpty) _finishSplash();
     setState(() {});
   }
 
-  void _initParticlesIfNeeded() {
-    if (_size == Size.zero || _particles.isNotEmpty) return;
-    for (int i = 0; i < particleCount; i++) {
-      final x = _rnd.nextDouble() * _size.width;
-      final y = _rnd.nextDouble() * _size.height;
-      final angle = _rnd.nextDouble() * 2 * pi;
-      final speed = _rnd.nextDouble() * maxSpeed;
-      _particles.add(_Particle(
-        x: x,
-        y: y,
-        vx: cos(angle) * speed,
-        vy: sin(angle) * speed,
-        radius: 1.6 + _rnd.nextDouble() * 2.4,
-        hue: 280 + _rnd.nextDouble() * 80,
-      ));
-    }
+  void _finishSplash() {
+    Navigator.of(context).pushReplacement(PageRouteBuilder(
+      transitionDuration: const Duration(milliseconds: 500),
+      pageBuilder: (_, __, ___) => widget.nextScreen,
+      transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
+    ));
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final s = MediaQuery.of(context).size;
-      if (mounted) {
-        setState(() {
-          _size = s;
-          _initParticlesIfNeeded();
-        });
-      }
+      _size = MediaQuery.of(context).size;
+      _initBackgroundParticles();
     });
+  }
+
+  void _initBackgroundParticles() {
+    for (int i = 0; i < particleCount; i++) {
+      final x = _rnd.nextDouble() * _size.width, y = _rnd.nextDouble() * _size.height;
+      final angle = _rnd.nextDouble() * 2 * pi, speed = _rnd.nextDouble() * maxSpeed;
+      _particles.add(_Particle(
+          x: x, y: y, vx: cos(angle) * speed, vy: sin(angle) * speed,
+          radius: 1.6 + _rnd.nextDouble() * 2.4, hue: 280 + _rnd.nextDouble() * 80, opacity: 1.0
+      ));
+    }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _enterController.dispose();
+    _exitController.dispose();
+    _particleController.dispose();
     super.dispose();
   }
 
-  Color _bgColor() => const Color(0xFF0B0F1A);
-
   @override
   Widget build(BuildContext context) {
+    final goldenWidth = MediaQuery.of(context).size.width / 1.618;
     return Scaffold(
-      backgroundColor: _bgColor(),
+      backgroundColor: const Color(0xFF0B0F1A),
       body: Stack(
         children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _PlexusPainter(
-                particles: _particles,
-                lineDistance: lineDistance,
-                colorBase: const Color(0xFFFF6B9C),
-              ),
-            ),
-          ),
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Flutter',
-                  style: TextStyle(
-                    fontSize: 18,
-                    letterSpacing: 2,
-                    color: Colors.white70,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'UNILOVE',
-                  style: TextStyle(
-                    fontSize: 56,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 6,
-                    foreground: Paint()
-                      ..shader = LinearGradient(
-                        colors: [
-                          const Color(0xFFff8ab8),
-                          const Color(0xFFff5f8d),
-                          const Color(0xFFb84dff),
-                        ],
-                      ).createShader(const Rect.fromLTWH(0, 0, 300, 100)),
-                    shadows: [
-                      Shadow(
-                        blurRadius: 30,
-                        color: const Color(0xFFff5f8d).withOpacity(0.35),
-                        offset: const Offset(0, 12),
+          Positioned.fill(child: CustomPaint(painter: _PlexusPainter(particles: _particles, lineDistance: lineDistance, colorBase: const Color(0xFFFF6B9C)))),
+          if (_showText)
+            AnimatedBuilder(
+              animation: Listenable.merge([_enterController, _exitController]),
+              builder: (context, child) {
+                final enterValue = Curves.easeOutBack.transform(_enterController.value.clamp(0.0, 1.0));
+                final exitValue = Curves.easeIn.transform(_exitController.value.clamp(0.0, 1.0));
+                final scale = (1.5 - enterValue) * (1 - exitValue) + (1.0 - exitValue);
+                final blur = (10.0 * (1 - enterValue)) + (10.0 * exitValue);
+                final opacity = (enterValue * (1 - exitValue)).clamp(0.0, 1.0);
+                return Center(
+                  child: SizedBox(
+                    width: goldenWidth,
+                    child: Opacity(
+                      opacity: opacity,
+                      child: Transform.scale(
+                        scale: scale,
+                        child: ImageFiltered(
+                          imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                          child: Text(
+                            'BoLOVE',
+                            maxLines: 1,
+                            softWrap: false,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 56,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 6,
+                              foreground: Paint()..shader = LinearGradient(
+                                colors: [Color(0xFFFF6B9C), Color(0xFF9C6BFF)],
+                              ).createShader(Rect.fromLTWH(0, 0, 300, 0)),
+                            ),
+                          ),
+                        ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                );
+              },
             ),
-          ),
-          Positioned(
-            bottom: 18,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Text(
-                '© UNILOVE',
-                style: TextStyle(color: Colors.white12, fontSize: 12),
-              ),
-            ),
-          ),
+          Positioned(bottom: 18, left: 0, right: 0, child: Center(child: Text('© BoLOVE', style: TextStyle(color: Colors.white12, fontSize: 12)))),
         ],
       ),
     );
@@ -180,78 +150,37 @@ class _PlexusPainter extends CustomPainter {
   final List<_Particle> particles;
   final double lineDistance;
   final Color colorBase;
-
-  _PlexusPainter({
-    required this.particles,
-    required this.lineDistance,
-    required this.colorBase,
-  });
-
+  _PlexusPainter({required this.particles, required this.lineDistance, required this.colorBase});
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final bg = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(-0.5, -0.3),
-        radius: 1.0,
-        colors: [
-          colorBase.withOpacity(0.06),
-          Colors.transparent,
-        ],
-      ).createShader(rect);
-    canvas.drawRect(rect, bg);
-
-    final linePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.9;
-
+    canvas.drawRect(rect, Paint()..shader = RadialGradient(
+      center: const Alignment(-0.5, -0.3),
+      radius: 1,
+      colors: [colorBase.withOpacity(0.06), Colors.transparent],
+    ).createShader(rect));
+    final linePaint = Paint()..style = PaintingStyle.stroke..strokeWidth = 0.9;
     for (int i = 0; i < particles.length; i++) {
-      final a = particles[i];
       for (int j = i + 1; j < particles.length; j++) {
-        final b = particles[j];
-        final dx = a.x - b.x;
-        final dy = a.y - b.y;
-        final dist2 = dx * dx + dy * dy;
-        if (dist2 <= lineDistance * lineDistance) {
-          final dist = sqrt(dist2);
-          final t = 1.0 - (dist / lineDistance);
-          final alpha = (t * 0.6).clamp(0.0, 0.6);
-          linePaint.color = colorBase.withOpacity(alpha);
+        final a = particles[i], b = particles[j];
+        final dx = a.x - b.x, dy = a.y - b.y, distSq = dx * dx + dy * dy;
+        if (distSq <= lineDistance * lineDistance) {
+          final t = 1 - (sqrt(distSq) / lineDistance);
+          linePaint.color = colorBase.withOpacity((t * 0.6).clamp(0.0, 0.6));
           canvas.drawLine(Offset(a.x, a.y), Offset(b.x, b.y), linePaint);
         }
       }
     }
-
     for (final p in particles) {
       final col = HSVColor.fromAHSV(1, p.hue % 360, 0.9, 0.95).toColor();
-      final blurPaint = Paint()
-        ..color = col.withOpacity(0.12)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
-      canvas.drawCircle(Offset(p.x, p.y), p.radius * 2.2, blurPaint);
-
-      final centerPaint = Paint()..color = col;
-      canvas.drawCircle(Offset(p.x, p.y), p.radius, centerPaint);
+      canvas.drawCircle(Offset(p.x, p.y), p.radius * 2.2, Paint()..color = col.withOpacity(0.12)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+      canvas.drawCircle(Offset(p.x, p.y), p.radius, Paint()..color = col);
     }
   }
-
-  @override
-  bool shouldRepaint(covariant _PlexusPainter oldDelegate) => true;
+  @override bool shouldRepaint(covariant _PlexusPainter oldDelegate) => true;
 }
 
 class _Particle {
-  double x;
-  double y;
-  double vx;
-  double vy;
-  double radius;
-  double hue;
-
-  _Particle({
-    required this.x,
-    required this.y,
-    required this.vx,
-    required this.vy,
-    required this.radius,
-    required this.hue,
-  });
+  double x, y, vx, vy, radius, hue, opacity;
+  _Particle({required this.x, required this.y, required this.vx, required this.vy, required this.radius, required this.hue, required this.opacity});
 }

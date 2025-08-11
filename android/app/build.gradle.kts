@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "cz.boapps.unilove.app"
+    namespace = "cz.boapps.app.bolove"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -21,7 +21,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "cz.boapps.unilove.app"
+        applicationId = "cz.boapps.app.bolove"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

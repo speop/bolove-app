@@ -11,7 +11,7 @@ class AppConfig{
         return 'http://localhost:5577';
       case 'prod':
       default:
-        return 'https://api.unilove.app.boapps.cz';
+        return 'https://api.bolove.app.boapps.cz';
     }
   }
 }
