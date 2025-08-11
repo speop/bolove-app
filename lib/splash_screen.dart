@@ -99,20 +99,102 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   // --- init plexus ---
   void _initPlexus() {
     _plexus.clear();
+
+    final shapeType = _rnd.nextBool() ? 'heart' : 'chat'; // náhodný výběr tvaru
+    if (shapeType == 'heart') {
+      _initHeartPlexus();
+    } else {
+      _initChatBubblePlexus();
+    }
+  }
+
+  void _initHeartPlexus() {
+    final scale = 14.0; // větší než dříve
+    final centerX = _size.width / 2 + (_rnd.nextDouble() - 0.5) * _size.width * 0.15;
+    final centerY = _size.height / 2 + (_rnd.nextDouble() - 0.5) * _size.height * 0.15;
+
     for (int i = 0; i < plexusCount; i++) {
-      final angle = _rnd.nextDouble() * 2 * pi;
-      final speed = _rnd.nextDouble() * plexusMaxSpeed;
+      // jen 8 % náhodně mimo tvar
+      if (_rnd.nextDouble() < 0.08) {
+        _plexus.add(_randomParticle());
+        continue;
+      }
+
+      final t = _rnd.nextDouble() * pi * 2;
+      final heartX = 16 * pow(sin(t), 3);
+      final heartY = 13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t);
+
+      final jitterX = (_rnd.nextDouble() - 0.5) * 8; // menší rozptyl
+      final jitterY = (_rnd.nextDouble() - 0.5) * 8;
+
       _plexus.add(_PlexusParticle(
-        x: _rnd.nextDouble() * _size.width,
-        y: _rnd.nextDouble() * _size.height,
-        vx: cos(angle) * speed,
-        vy: sin(angle) * speed,
+        x: centerX + (heartX + jitterX) * scale,
+        y: centerY - (heartY + jitterY) * scale,
+        vx: (_rnd.nextDouble() - 0.5) * plexusMaxSpeed * 2,
+        vy: (_rnd.nextDouble() - 0.5) * plexusMaxSpeed * 2,
         radius: 1.6 + _rnd.nextDouble() * 2.4,
-        hue: 280 + _rnd.nextDouble() * 80,
+        hue: 340 + _rnd.nextDouble() * 40, // růžovo-červené odstíny
         opacity: 1.0,
       ));
     }
   }
+
+
+  void _initChatBubblePlexus() {
+    final bubbleWidth = 200.0;
+    final bubbleHeight = 140.0;
+    final centerX = _size.width / 2 + (_rnd.nextDouble() - 0.5) * _size.width * 0.3;
+    final centerY = _size.height / 2 + (_rnd.nextDouble() - 0.5) * _size.height * 0.3;
+
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(centerX, centerY), width: bubbleWidth, height: bubbleHeight),
+        const Radius.circular(20),
+      ))
+      ..moveTo(centerX - 40, centerY + bubbleHeight / 2)
+      ..relativeLineTo(20, 30)
+      ..relativeLineTo(40, -30);
+
+    final metrics = path.computeMetrics().toList();
+    for (int i = 0; i < plexusCount; i++) {
+      // 20 % částic úplně náhodně po ploše
+      if (_rnd.nextDouble() < 0.2) {
+        _plexus.add(_randomParticle());
+        continue;
+      }
+
+      final m = metrics[_rnd.nextInt(metrics.length)];
+      final pos = m.getTangentForOffset(_rnd.nextDouble() * m.length)!.position;
+      final jitter = Offset((_rnd.nextDouble() - 0.5) * 20, (_rnd.nextDouble() - 0.5) * 20);
+
+      _plexus.add(_PlexusParticle(
+        x: pos.dx + jitter.dx,
+        y: pos.dy + jitter.dy,
+        vx: (_rnd.nextDouble() - 0.5) * plexusMaxSpeed * 2,
+        vy: (_rnd.nextDouble() - 0.5) * plexusMaxSpeed * 2,
+        radius: 1.6 + _rnd.nextDouble() * 2.4,
+        hue: 180 + _rnd.nextDouble() * 40,
+        opacity: 1.0,
+      ));
+    }
+  }
+
+// Pomocná metoda pro čistě náhodný bod
+  _PlexusParticle _randomParticle() {
+    final angle = _rnd.nextDouble() * 2 * pi;
+    final speed = _rnd.nextDouble() * plexusMaxSpeed;
+    return _PlexusParticle(
+      x: _rnd.nextDouble() * _size.width,
+      y: _rnd.nextDouble() * _size.height,
+      vx: cos(angle) * speed,
+      vy: sin(angle) * speed,
+      radius: 1.6 + _rnd.nextDouble() * 2.4,
+      hue: 280 + _rnd.nextDouble() * 80,
+      opacity: 1.0,
+    );
+  }
+
+
 
   // --- předvýpočet textových částic (bez rychlostí, z=0) ---
   Future<void> _renderTextToParticlesPrecompute() async {
