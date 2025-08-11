@@ -2,7 +2,7 @@
 set -e
 
 # Find project root relative to this script
-PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 # Determine flavor: from first argument or ENV variable
 FLAVOR=${1:-$ENV}
