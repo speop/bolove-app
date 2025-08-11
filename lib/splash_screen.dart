@@ -72,13 +72,22 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     super.initState();
 
     // přílet textu: scale 1.4 -> 1.0, blur 12 -> 0
-    _enterController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+    _enterController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
 
     // explosion progress (řídí blur/opacity textových částic)
-    _explosionController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+    _explosionController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
 
     // fade plexusu při ukončení (0..1)
-    _plexusFadeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+    _plexusFadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
 
     // ticker pro frame updates
     _ticker = AnimationController(vsync: this, duration: const Duration(days: 1));
@@ -87,14 +96,17 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
     // Po prvním layoutu inicializujeme velikosti, plexus a předrenderujeme text -> částečky
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // ⬇️ teď se animace příletu spustí až po vykreslení prvního framu
+      _enterController.forward();
+
       _size = MediaQuery.of(context).size;
       _initPlexus();
-      await _renderTextToParticlesPrecompute(); // naplní _textParticles (s nulovými rychlostmi a z=0)
-      // počkáme, až main zavolá onReady
+      await _renderTextToParticlesPrecompute(); // naplní _textParticles
       await widget.onReady();
       _triggerExplosion(); // ihned spustíme rozpad + plexus fade
     });
   }
+
 
   // --- init plexus ---
   void _initPlexus() {
