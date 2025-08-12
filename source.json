@@ -1,0 +1,23 @@
+{
+  "name": "UNILOVE",
+  "identifier": "cz.boapps.unilove.app",
+  "sourceURL": "https://unilove.xyz/dist/ios/source.json",
+  "apps": [
+    {
+      "name": "UNILOVE",
+      "bundleIdentifier": "cz.boapps.unilove.app",
+      "developerName": "David Buchta",
+      "subtitle": "Festivalová seznamka UNITED",
+      "version": "1.0.0",
+      "versionDate": "2025-08-09T14:41:14Z",
+      "versionDescription": "První vydání aplikace UNILOVE pro festival UNITED Vsetín.",
+      "downloadURL": "https://unilove.xyz/dist/ios/manifest.json",
+      "size": 12700,
+      "iconURL": "https://unilove.xyz/dist/assets/icon.png",
+      "tintColor": "ff3366",
+      "screenshotURLs": ["https://unilove.xyz/dist/assets/screenshot1.png","https://unilove.xyz/dist/assets/screenshot2.png","https://unilove.xyz/dist/assets/screenshot3.png"],
+      "localizedDescription": "UNILOVE je doprovodná seznamovací aplikace festivalu UNITED Vsetín, která propojuje návštěvníky skrze hudbu, zážitky a společné hodnoty.\n\nCo aplikace umí:\n– Swipeování\n– Matchování\n– Chatování\n– Profil s preferencemi\n\nBezpečnost: Aplikace je určena výhradně pro účastníky festivalu, 18+.",
+      "permissions": []
+    }
+  ]
+}
