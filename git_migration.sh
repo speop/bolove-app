@@ -87,7 +87,7 @@ git push origin main --force
 echo "🌱 Nahrávám Bergen verzi jako v2 větev..."
 git remote add bergen "${BERGEN_REPO_PATH}" 2>/dev/null || true
 git fetch bergen
-git push origin bergen/main:v2 --force
+git push origin refs/remotes/bergen/main:refs/heads/v2 --force
 
 echo "🎉 Migrace dokončena! Máš:"
 echo "  - main = V1 (verze 1.1)"
