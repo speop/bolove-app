@@ -24,15 +24,15 @@ else
   gh repo create "speop/${NEW_REPO_NAME}" --public --source=. --remote=origin --push
 fi
 
-# === 3. Commit a push lokálních změn ===
+# === 3. Commit lokálních změn ===
 echo "💾 Commituju a pushuju lokální změny..."
 git add -A
 git commit -m "chore: save local changes before migration" || true
 git push origin main || true
 
-# === 4. Přidání build artefaktů do .gitignore ===
+# === 4. Přidání build artefaktů do .gitignore (pokud tam nejsou) ===
 echo "🗑 Přidávám build artefakty do .gitignore..."
-cat <<EOL >> .gitignore
+grep -qxF "# Build artifacts" .gitignore || cat <<EOL >> .gitignore
 
 # Build artifacts
 *.apk
@@ -56,49 +56,39 @@ git filter-repo --force \
   --path-glob "*.keystore" \
   --invert-paths
 
-# Přidání remotu zpět (git filter-repo ho odstraní)
-git remote add origin "${NEW_REPO_URL}"
+# Přidání remotu zpět
+git remote add origin "${NEW_REPO_URL}" 2>/dev/null || true
 
 # === 6. Tagování aktuální verze ===
-echo "🏷 Taguju aktuální verzi..."
+echo "🏷 Taguju aktuální verzi jako V1.1..."
 git checkout main
 git branch -f v1
-git tag -d "v1.1-${OLD_CODENAME}" 2>/dev/null || true
-git tag -a "v1.1-${OLD_CODENAME}" -m "Verze 1.1 – Codename ${OLD_CODENAME}"
+git tag -f -a "v1.1-${OLD_CODENAME}" -m "Verze 1.1 – Codename ${OLD_CODENAME}"
 git push origin v1 --force
 git push origin "v1.1-${OLD_CODENAME}" --force
 
-# === 7. Merge s Bergen repozitářem ===
-echo "🔀 Merguju ${BERGEN_REPO_PATH} do main..."
-git remote remove bergen 2>/dev/null || true
-git remote add bergen "${BERGEN_REPO_PATH}"
-git fetch bergen
-
-# Sloučení s preferencí našich souborů
-git merge --allow-unrelated-histories bergen/main --strategy-option ours -m "Merge Bergen version (v2.x – ${NEW_CODENAME})"
-
-# Přepíšeme README.md a .gitignore na naše verze
+# === 7. Aktualizace README.md pro V1 ===
 echo "📝 Aktualizuji README.md..."
 cat <<EOL > README.md
 # BoLOVE App
 
 ## Historie verzí
 
-### v2.x – Codename ${NEW_CODENAME}
-- Přepis z React Native do Flutteru
-- Aplikace již není omezena pouze na UNITED Vsetín – lze použít pro libovolné akce
-- Nové BE API: [https://api.bolove.app.boapps.cz](https://api.bolove.app.boapps.cz)
-
 ### v1.x – Codename ${OLD_CODENAME}
 - Původní aplikace UNILOVE
 - Backend: [https://unilove.xyz](https://unilove.xyz)
 - Přechod na nový název: **BoLOVE**
 EOL
-
-git add README.md .gitignore
-git commit -m "docs: update README and keep our .gitignore" || true
-
-# === 8. Push finální změny ===
+git add README.md
+git commit -m "docs: update README for V1" || true
 git push origin main --force
 
-echo "🎉 Migrace dokončena!"
+# === 8. Nahrání bergen/main jako novou větev v2 ===
+echo "🌱 Nahrávám Bergen verzi jako v2 větev..."
+git remote add bergen "${BERGEN_REPO_PATH}" 2>/dev/null || true
+git fetch bergen
+git push origin bergen/main:v2 --force
+
+echo "🎉 Migrace dokončena! Máš:"
+echo "  - main = V1 (verze 1.1)"
+echo "  - v2   = Bergen verze"
