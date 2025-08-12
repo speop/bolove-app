@@ -113,3 +113,9 @@ app.*.map.json
 *.ipa
 *.aab
 *.keystore
+
+# Build artifacts
+*.apk
+*.ipa
+*.aab
+*.keystore
