@@ -42,3 +42,7 @@ android/
 **/api_key.json
 **/credentials.json
 
+*.apk
+*.ipa
+*.aab
+*.keystore
