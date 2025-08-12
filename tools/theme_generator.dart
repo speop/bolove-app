@@ -104,11 +104,18 @@ void main() {
     colors.writeln('}\n');
   }
 
+  // ThemeColors class + all map
   colors.writeln('class ThemeColors {');
   for (final theme in themeData.keys) {
     colors.writeln(
         '  static const ${_capitalize(theme)} = _${_capitalize(theme)}Colors();');
   }
+  colors.writeln('');
+  colors.writeln('  static final Map<String, AppThemeColorsInterface> all = {');
+  for (final theme in themeData.keys) {
+    colors.writeln("    '${theme.toLowerCase()}': ${_capitalize(theme)},");
+  }
+  colors.writeln('  };');
   colors.writeln('  const ThemeColors();');
   colors.writeln('}');
 
@@ -200,6 +207,15 @@ void main() {
     ..writeln('        return brightness == Brightness.dark ? ThemeColors.Dark : ThemeColors.Light;')
     ..writeln('    }')
     ..writeln('  }')
+    ..writeln('')
+    ..writeln('  AppThemeColorsInterface getColorsByName(String themeName) {')
+    ..writeln('    final lower = themeName.toLowerCase();')
+    ..writeln('    if (ThemeColors.all.containsKey(lower)) {')
+    ..writeln('      return ThemeColors.all[lower]!;')
+    ..writeln('    }')
+    ..writeln('    final brightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;')
+    ..writeln('    return brightness == Brightness.dark ? ThemeColors.Dark : ThemeColors.Light;')
+    ..writeln('  }')
     ..writeln('}')
     ..writeln('')
     ..writeln('class AppTheme {')
@@ -222,7 +238,6 @@ void main() {
 }
 
 String _parseColor(dynamic value) {
-  // HEX string
   if (value is String) {
     String cleanHex = value.replaceAll('#', '');
     if (cleanHex.length == 6) {
@@ -230,8 +245,6 @@ String _parseColor(dynamic value) {
     }
     return 'Color(0x$cleanHex)';
   }
-
-  // HSV objekt
   if (value is Map<String, dynamic>) {
     final hue = (value['hue'] ?? 0).toDouble();
     final saturation = (value['saturation'] ?? 0).toDouble();
@@ -239,7 +252,6 @@ String _parseColor(dynamic value) {
     final alpha = (value['alpha'] ?? 1.0).toDouble();
     return 'ConstHSVColor(alpha: $alpha, hue: $hue, saturation: $saturation, value: $v)';
   }
-
   throw ArgumentError('Unsupported color format: $value');
 }
 
