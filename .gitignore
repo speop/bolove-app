@@ -107,3 +107,9 @@ app.*.map.json
 /android/app/release
 *_key.*
 >>>>>>> bergen/main
+
+# Build artifacts
+*.apk
+*.ipa
+*.aab
+*.keystore
