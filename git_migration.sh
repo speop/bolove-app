@@ -89,6 +89,12 @@ git remote add bergen "${BERGEN_REPO_PATH}" 2>/dev/null || true
 git fetch bergen
 git push origin refs/remotes/bergen/main:refs/heads/v2 --force
 
+git checkout v1
+git push origin v1 --force
+git branch -f main v1
+git push origin main --force
+
+
 echo "🎉 Migrace dokončena! Máš:"
 echo "  - main = V1 (verze 1.1)"
 echo "  - v2   = Bergen verze"
