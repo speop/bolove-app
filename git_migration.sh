@@ -1,97 +1,100 @@
 #!/bin/bash
 set -e
 
-USER_GIT="speop"
+# === Nastavení ===
 NEW_REPO_NAME="bolove-app"
+NEW_REPO_URL="https://github.com/speop/${NEW_REPO_NAME}.git"
 BERGEN_REPO_PATH="/Users/davidbuchta/bolove-bergen"
+OLD_CODENAME="Alesund"
+NEW_CODENAME="Bergen"
 
-# ==== Přihlášení k GitHubu ====
-if ! gh auth status >/dev/null 2>&1; then
-  echo "🔑 Přihlášení k GitHubu..."
-  gh auth login
+# === 1. Přihlášení ke GitHub CLI ===
+if ! gh auth status &>/dev/null; then
+  echo "🔑 Není aktivní přihlášení k GitHubu. Spouštím login..."
+  gh auth login --web
+else
+  echo "✅ GitHub CLI už je přihlášené."
 fi
 
-# ==== Vytvoření repozitáře, pokud neexistuje ====
-if ! gh repo view ${USER_GIT}/${NEW_REPO_NAME} >/dev/null 2>&1; then
-  echo "📦 Repo ${NEW_REPO_NAME} neexistuje – vytvářím..."
-  gh repo create ${USER_GIT}/${NEW_REPO_NAME} --private --confirm
-else
+# === 2. Vytvoření nebo ověření existence nového repozitáře ===
+if gh repo view "speop/${NEW_REPO_NAME}" &>/dev/null; then
   echo "✅ Repo ${NEW_REPO_NAME} už existuje."
-fi
-
-# ==== Nastavení originu ====
-git remote set-url origin https://github.com/${USER_GIT}/${NEW_REPO_NAME}.git
-
-# ==== Commit a push lokálních změn ====
-if ! git diff --quiet || ! git diff --cached --quiet; then
-  echo "💾 Commituju a pushuju lokální změny..."
-  git add .
-  git commit -m "chore: save local changes before migration"
-  git push origin main
 else
-  echo "✅ Žádné necommitnuté změny."
+  echo "📦 Repo ${NEW_REPO_NAME} neexistuje – vytvářím..."
+  gh repo create "speop/${NEW_REPO_NAME}" --public --source=. --remote=origin --push
 fi
 
-# ==== Branch v1 ====
-if git show-ref --quiet refs/heads/v1; then
-  echo "⚠️ Branch v1 už existuje – přeskakuji její vytvoření."
-else
-  git checkout -b v1
-  git tag -a alesund-v1.1.0 -m "Codename Alesund – poslední React Native verze 1.1.0"
-  git push origin v1
-  git push origin alesund-v1.1.0
-  git checkout main
-fi
+# === 3. Uložení lokálních změn ===
+echo "💾 Commituju a pushuju lokální změny..."
+git add -A
+git commit -m "chore: save local changes before migration" || true
+git push origin main || true
 
-# ==== Přidání Bergen repozitáře ====
-if git remote | grep -q bergen; then
-  git remote remove bergen
+# === 4. Přidání build artefaktů do .gitignore ===
+echo "🗑 Přidávám build artefakty do .gitignore..."
+cat <<EOL >> .gitignore
+
+# Build artifacts
+*.apk
+*.ipa
+*.aab
+*.keystore
+EOL
+git add .gitignore
+git commit -m "chore: ignore build artifacts" || true
+
+# === 5. Odstranění velkých souborů z historie ===
+echo "🧹 Odstraňuji velké soubory z historie..."
+if ! command -v git-filter-repo &>/dev/null; then
+  echo "📦 Instalace git-filter-repo..."
+  brew install git-filter-repo
 fi
-git remote add bergen "$BERGEN_REPO_PATH"
+git filter-repo --force \
+  --path-glob "*.apk" \
+  --path-glob "*.ipa" \
+  --path-glob "*.aab" \
+  --path-glob "*.keystore" \
+  --invert-paths
+
+# Přidání remotu zpět (git filter-repo ho odstraní)
+git remote add origin "${NEW_REPO_URL}"
+
+# === 6. Tagování aktuální verze jako 1.1 s codename ===
+echo "🏷 Taguju aktuální verzi..."
+git checkout main
+git branch -f v1
+git tag -a "v1.1-${OLD_CODENAME}" -m "Verze 1.1 – Codename ${OLD_CODENAME}"
+git push origin v1
+git push origin "v1.1-${OLD_CODENAME}"
+
+# === 7. Merge s bergen repozitářem ===
+echo "🔀 Merguju ${BERGEN_REPO_PATH} do main..."
+git checkout main
+git remote add bergen "${BERGEN_REPO_PATH}"
 git fetch bergen
+git merge --allow-unrelated-histories bergen/main -m "Merge Bergen version (v2.x – ${NEW_CODENAME})"
 
-# ==== Merge Bergen → main ====
-git merge --allow-unrelated-histories bergen/main -m "Merge Bergen branch (v2.x, Flutter rewrite)"
+# === 8. Update README ===
+echo "📝 Aktualizuji README.md..."
+cat <<EOL > README.md
+# BoLOVE App
 
-# ==== Update README ====
-cat > README.md <<'EOF'
-# Bolove App
+## Historie verzí
 
-## Přehled verzí
-- **v1.x – Codename Alesund**
-  Poslední verze v React Native, určená primárně pro UNITED Vsetín.
-- **v2.x – Codename Bergen**
-  Kompletní přepis do Flutteru, rozšíření pro libovolně definované akce.
+### v2.x – Codename ${NEW_CODENAME}
+- Přepis z React Native do Flutteru
+- Aplikace již není omezena pouze na UNITED Vsetín – lze použít pro libovolné akce
+- Nové BE API: [https://api.bolove.app.boapps.cz](https://api.bolove.app.boapps.cz)
 
----
-
-## Novinky ve verzi 2.x (Codename Bergen)
-- **Přepis do Flutteru** – lepší výkon, multiplatformní rozšíření.
-- **Flexibilita akcí** – aplikace už není vázaná jen na UNITED Vsetín, ale lze ji použít pro libovolné eventy/akce.
-- **Nové backend API** – komunikace probíhá přes
-  `https://api.bolove.app.boapps.cz`
-  (původní adresa `https://unilove.xyz` je již zastaralá).
-- **Přejmenování projektu** – aplikace změnila název z **UNILOVE** na **BoLOVE**.
-- **Modernizované UI/UX** – přepracovaný design pro lepší použitelnost.
-
----
-
-## Historie
-- `alesund-v1.1.0` – Poslední RN verze
-- `bergen-v2.0.0` – První Flutter verze
-EOF
-
+### v1.x – Codename ${OLD_CODENAME}
+- Původní aplikace UNILOVE
+- Backend: [https://unilove.xyz](https://unilove.xyz)
+- Přechod na nový název: **BoLOVE**
+EOL
 git add README.md
-git commit -m "docs: update README for Bergen release (v2.x Flutter rewrite, rename from UNILOVE to BoLOVE)"
+git commit -m "docs: update README with version history"
 
-# ==== Tag pro Bergen verzi ====
-git tag -a bergen-v2.0.0 -m "Codename Bergen – Flutter rewrite, rename from UNILOVE to BoLOVE"
+# === 9. Push finální změny ===
+git push origin main --force
 
-# ==== Push vše ====
-git push origin main
-git push origin bergen-v2.0.0
-
-# ==== Úklid remotu Bergen ====
-git remote remove bergen
-
-echo "✅ Migrace dokončena."
+echo "🎉 Migrace dokončena!"
