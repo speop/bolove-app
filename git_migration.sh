@@ -24,7 +24,7 @@ else
   gh repo create "speop/${NEW_REPO_NAME}" --public --source=. --remote=origin --push
 fi
 
-# === 3. Uložení a push lokálních změn ===
+# === 3. Commit a push lokálních změn ===
 echo "💾 Commituju a pushuju lokální změny..."
 git add -A
 git commit -m "chore: save local changes before migration" || true
@@ -63,30 +63,21 @@ git remote add origin "${NEW_REPO_URL}"
 echo "🏷 Taguju aktuální verzi..."
 git checkout main
 git branch -f v1
-
-# Smazání starého tagu pokud existuje
-if git rev-parse "v1.1-${OLD_CODENAME}" >/dev/null 2>&1; then
-  git tag -d "v1.1-${OLD_CODENAME}"
-  git push origin --delete "v1.1-${OLD_CODENAME}" || true
-fi
-
+git tag -d "v1.1-${OLD_CODENAME}" 2>/dev/null || true
 git tag -a "v1.1-${OLD_CODENAME}" -m "Verze 1.1 – Codename ${OLD_CODENAME}"
-git push origin v1
-git push origin "v1.1-${OLD_CODENAME}"
+git push origin v1 --force
+git push origin "v1.1-${OLD_CODENAME}" --force
 
 # === 7. Merge s Bergen repozitářem ===
 echo "🔀 Merguju ${BERGEN_REPO_PATH} do main..."
-git checkout main
-git remote add bergen "${BERGEN_REPO_PATH}" || true
+git remote remove bergen 2>/dev/null || true
+git remote add bergen "${BERGEN_REPO_PATH}"
 git fetch bergen
-git merge --allow-unrelated-histories bergen/main -m "Merge Bergen version (v2.x – ${NEW_CODENAME})" || true
 
-# Ponechání našich verzí README a .gitignore
-git checkout --ours README.md .gitignore
-git add README.md .gitignore
-git commit -m "fix: keep our README.md and .gitignore after merge" || true
+# Sloučení s preferencí našich souborů
+git merge --allow-unrelated-histories bergen/main --strategy-option ours -m "Merge Bergen version (v2.x – ${NEW_CODENAME})"
 
-# === 8. Update README ===
+# Přepíšeme README.md a .gitignore na naše verze
 echo "📝 Aktualizuji README.md..."
 cat <<EOL > README.md
 # BoLOVE App
@@ -103,10 +94,11 @@ cat <<EOL > README.md
 - Backend: [https://unilove.xyz](https://unilove.xyz)
 - Přechod na nový název: **BoLOVE**
 EOL
-git add README.md
-git commit -m "docs: update README with version history" || true
 
-# === 9. Push finální změny ===
+git add README.md .gitignore
+git commit -m "docs: update README and keep our .gitignore" || true
+
+# === 8. Push finální změny ===
 git push origin main --force
 
 echo "🎉 Migrace dokončena!"
