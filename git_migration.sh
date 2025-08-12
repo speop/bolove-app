@@ -24,7 +24,7 @@ else
   gh repo create "speop/${NEW_REPO_NAME}" --public --source=. --remote=origin --push
 fi
 
-# === 3. Uložení lokálních změn ===
+# === 3. Uložení a push lokálních změn ===
 echo "💾 Commituju a pushuju lokální změny..."
 git add -A
 git commit -m "chore: save local changes before migration" || true
@@ -59,20 +59,32 @@ git filter-repo --force \
 # Přidání remotu zpět (git filter-repo ho odstraní)
 git remote add origin "${NEW_REPO_URL}"
 
-# === 6. Tagování aktuální verze jako 1.1 s codename ===
+# === 6. Tagování aktuální verze ===
 echo "🏷 Taguju aktuální verzi..."
 git checkout main
 git branch -f v1
+
+# Smazání starého tagu pokud existuje
+if git rev-parse "v1.1-${OLD_CODENAME}" >/dev/null 2>&1; then
+  git tag -d "v1.1-${OLD_CODENAME}"
+  git push origin --delete "v1.1-${OLD_CODENAME}" || true
+fi
+
 git tag -a "v1.1-${OLD_CODENAME}" -m "Verze 1.1 – Codename ${OLD_CODENAME}"
 git push origin v1
 git push origin "v1.1-${OLD_CODENAME}"
 
-# === 7. Merge s bergen repozitářem ===
+# === 7. Merge s Bergen repozitářem ===
 echo "🔀 Merguju ${BERGEN_REPO_PATH} do main..."
 git checkout main
-git remote add bergen "${BERGEN_REPO_PATH}"
+git remote add bergen "${BERGEN_REPO_PATH}" || true
 git fetch bergen
-git merge --allow-unrelated-histories bergen/main -m "Merge Bergen version (v2.x – ${NEW_CODENAME})"
+git merge --allow-unrelated-histories bergen/main -m "Merge Bergen version (v2.x – ${NEW_CODENAME})" || true
+
+# Ponechání našich verzí README a .gitignore
+git checkout --ours README.md .gitignore
+git add README.md .gitignore
+git commit -m "fix: keep our README.md and .gitignore after merge" || true
 
 # === 8. Update README ===
 echo "📝 Aktualizuji README.md..."
@@ -92,7 +104,7 @@ cat <<EOL > README.md
 - Přechod na nový název: **BoLOVE**
 EOL
 git add README.md
-git commit -m "docs: update README with version history"
+git commit -m "docs: update README with version history" || true
 
 # === 9. Push finální změny ===
 git push origin main --force
