@@ -46,3 +46,9 @@ android/
 *.ipa
 *.aab
 *.keystore
+
+# Build artifacts
+*.apk
+*.ipa
+*.aab
+*.keystore
